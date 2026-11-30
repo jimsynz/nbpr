@@ -25,16 +25,16 @@ defmodule NBPR.Workspace.MixProject do
   # Single source of truth for the CI prebuild matrix
   # (`mix nbpr.matrix --json`). Map shape: `target => {github, version}`.
   @prebuild_systems %{
-    rpi0: {"nerves-project/nerves_system_rpi0", "2.2.2"},
-    rpi0_2: {"nerves-project/nerves_system_rpi0_2", "2.2.2"},
-    rpi3: {"nerves-project/nerves_system_rpi3", "2.2.2"},
-    rpi3a: {"nerves-project/nerves_system_rpi3a", "2.2.2"},
-    rpi4: {"nerves-project/nerves_system_rpi4", "2.2.2"},
-    rpi5: {"nerves-project/nerves_system_rpi5", "2.2.2"},
-    bbb: {"nerves-project/nerves_system_bbb", "2.31.2"},
-    trellis: {"nerves-project/nerves_system_trellis", "0.6.3"},
-    x86_64: {"nerves-project/nerves_system_x86_64", "1.35.2"},
-    qemu_aarch64: {"nerves-project/nerves_system_qemu_aarch64", "0.5.2"},
+    rpi0: {"nerves-project/nerves_system_rpi0", "2.2.4"},
+    rpi0_2: {"nerves-project/nerves_system_rpi0_2", "2.2.4"},
+    rpi3: {"nerves-project/nerves_system_rpi3", "2.2.4"},
+    rpi3a: {"nerves-project/nerves_system_rpi3a", "2.2.4"},
+    rpi4: {"nerves-project/nerves_system_rpi4", "2.2.4"},
+    rpi5: {"nerves-project/nerves_system_rpi5", "2.2.4"},
+    bbb: {"nerves-project/nerves_system_bbb", "2.31.4"},
+    trellis: {"nerves-project/nerves_system_trellis", "0.6.5"},
+    x86_64: {"nerves-project/nerves_system_x86_64", "1.35.4"},
+    qemu_aarch64: {"nerves-project/nerves_system_qemu_aarch64", "0.5.4"},
     arduino_uno_q: {"jimsynz/nerves_system_arduino_uno_q", "0.1.3"}
   }
 
