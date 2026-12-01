@@ -44,6 +44,20 @@ defmodule NBPR.Buildroot.SystemSourceTest do
     end
   end
 
+  describe "source_dir/3" do
+    test "is the dep's own directory for a path dep, which Mix never copies into deps/" do
+      deps_paths = %{nerves_system_local: "/src/nerves_system_local"}
+
+      assert SystemSource.source_dir(:nerves_system_local, deps_paths, "/proj/deps") ==
+               "/src/nerves_system_local"
+    end
+
+    test "falls back to deps/<app> for an app Mix doesn't list" do
+      assert SystemSource.source_dir(:nerves_system_rpi5, %{}, "/proj/deps") ==
+               "/proj/deps/nerves_system_rpi5"
+    end
+  end
+
   describe "ensure!/2 — Hex tarball branch" do
     test "raises with mix.exs guidance when hex_metadata.config is missing" do
       tmp = make_tmp!()

@@ -30,8 +30,8 @@ defmodule NBPR.Buildroot.SystemSource do
   @doc """
   Returns a path to a full source tree for `system_app` at `system_version`.
 
-  If the user's `deps/<system_app>/` already has `Config.in` (git/path dep,
-  or Hex with patches), returns that. Otherwise fetches the GitHub tarball
+  If the system's own source dir (see `source_dir/1`) already has `Config.in`
+  (a git or `path:` dep, or Hex with patches), returns that. Otherwise fetches the GitHub tarball
   for the matching tag, caches it under `<data_dir>/nbpr/system-source/`,
   and returns the cache path.
 
@@ -41,7 +41,7 @@ defmodule NBPR.Buildroot.SystemSource do
   @spec ensure!(atom(), String.t()) :: Path.t()
   def ensure!(system_app, system_version)
       when is_atom(system_app) and is_binary(system_version) do
-    deps_path = Path.join(Mix.Project.deps_path(), Atom.to_string(system_app))
+    deps_path = source_dir(system_app)
 
     cond do
       File.regular?(Path.join(deps_path, "Config.in")) ->
@@ -67,6 +67,27 @@ defmodule NBPR.Buildroot.SystemSource do
       true ->
         Mix.raise("system source not found at #{deps_path}; ensure `mix deps.get` ran")
     end
+  end
+
+  @doc """
+  Returns where the system's own source lives: `deps/<system_app>/` for a Hex
+  or git dep, and the dep's own directory for a `path:` dep.
+
+  **Mix never copies a `path:` dep into `deps/`**, so joining the app name onto
+  `Mix.Project.deps_path/0` finds nothing for one, and source-build stopped
+  with "system source not found" on a project building against a local system
+  checkout. `Mix.Project.deps_paths/0` knows where every dep really is.
+  """
+  @spec source_dir(atom(), %{optional(atom()) => Path.t()}, Path.t()) :: Path.t()
+  def source_dir(
+        system_app,
+        deps_paths \\ Mix.Project.deps_paths(),
+        deps_path \\ Mix.Project.deps_path()
+      )
+      when is_atom(system_app) do
+    Map.get_lazy(deps_paths, system_app, fn ->
+      Path.join(deps_path, Atom.to_string(system_app))
+    end)
   end
 
   @doc false
