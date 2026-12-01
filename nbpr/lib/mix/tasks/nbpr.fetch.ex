@@ -48,9 +48,20 @@ defmodule Mix.Tasks.Nbpr.Fetch do
       Mix.raise("mix nbpr.fetch must run with a real MIX_TARGET; got :host")
     end
 
+    # Rebuilt on every run, so a package dropped from deps leaves no headers
+    # behind for a NIF to compile against.
+    File.rm_rf!(staging_root())
+
     system_app = system_app!()
     system_version = system_version!(system_app)
     packages = discover_packages()
+
+    # **The overlay is rebuilt from scratch on every run**, including one with
+    # no packages left, so a file a package stopped routing to the rootfs (or
+    # a package dropped from deps) doesn't keep shipping. Nothing else is lost:
+    # `mix firmware`, which the `firmware` alias runs next, recreates the dir
+    # and rewrites its own `erlinit.config` into it.
+    File.rm_rf!(build_rootfs_overlay_dir())
 
     case packages do
       [] ->
@@ -76,7 +87,13 @@ defmodule Mix.Tasks.Nbpr.Fetch do
   # with the full list — so a missing `.so` surfaces at build time rather than
   # one boot at a time. Non-fatal: a gate can come once it's proven out.
   defp check_shared_libraries(packages) do
-    base_dirs = LibCheck.base_lib_dirs(apply(Nerves.Env, :system_path, []))
+    # A library a package routes to the rootfs (`rootfs_paths: ["usr/lib"]`)
+    # is in no priv/: it's in the overlay, on the loader's default path.
+    overlay = build_rootfs_overlay_dir()
+
+    base_dirs =
+      LibCheck.base_lib_dirs(apply(Nerves.Env, :system_path, [])) ++
+        Enum.filter([Path.join(overlay, "usr/lib"), Path.join(overlay, "lib")], &File.dir?/1)
 
     cond do
       not Elf.available?() ->
@@ -128,6 +145,21 @@ defmodule Mix.Tasks.Nbpr.Fetch do
   def priv_dir_for(app) when is_atom(app) do
     Path.join([Mix.Project.build_path(), "lib", Atom.to_string(app), "priv"])
   end
+
+  @doc """
+  Where `mix nbpr.fetch` installs `app`'s staging slice — headers, `.so` dev
+  symlinks, pkg-config and CMake files — for a consumer NIF to compile against:
+  `<build_path>/nbpr/staging/<app>`, which for a Nerves project is
+  `_build/<target>_<env>/nbpr/staging/<app>`.
+
+  It's outside `priv/`, so none of it ships in the firmware.
+  """
+  @spec staging_dir_for(atom()) :: Path.t()
+  def staging_dir_for(app) when is_atom(app) do
+    Path.join(staging_root(), Atom.to_string(app))
+  end
+
+  defp staging_root, do: Path.join([Mix.Project.build_path(), "nbpr", "staging"])
 
   @doc false
   @spec build_rootfs_overlay_dir() :: Path.t()
@@ -191,6 +223,7 @@ defmodule Mix.Tasks.Nbpr.Fetch do
     cache_dir = Artifact.cache_dir(inputs)
 
     install_target!(cache_dir, app)
+    install_staging!(cache_dir, staging_dir_for(app))
     install_rootfs!(cache_dir)
   end
 
@@ -242,6 +275,23 @@ defmodule Mix.Tasks.Nbpr.Fetch do
       File.mkdir_p!(priv_dest)
       File.cp_r!(target_src, priv_dest)
     end
+  end
+
+  @doc false
+  # Every artefact carries a `staging/` slice; installing it for every package
+  # lets a NIF link any library an nbpr package ships, without the package
+  # having had to anticipate it.
+  @spec install_staging!(Path.t(), Path.t()) :: :ok
+  def install_staging!(cache_dir, dest) do
+    staging_src = Path.join(cache_dir, "staging")
+    File.rm_rf!(dest)
+
+    if File.dir?(staging_src) do
+      File.mkdir_p!(dest)
+      File.cp_r!(staging_src, dest)
+    end
+
+    :ok
   end
 
   defp install_rootfs!(cache_dir) do

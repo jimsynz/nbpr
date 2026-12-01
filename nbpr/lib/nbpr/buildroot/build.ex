@@ -24,6 +24,7 @@ defmodule NBPR.Buildroot.Build do
   """
 
   alias NBPR.Buildroot.Backend
+  alias NBPR.Buildroot.Defconfig
   alias NBPR.Buildroot.Source
 
   @doc """
@@ -73,5 +74,47 @@ defmodule NBPR.Buildroot.Build do
   @spec build_env() :: [{String.t(), String.t()}]
   def build_env do
     [{"BR2_DL_DIR", Source.download_dir()}]
+  end
+
+  @doc """
+  The two Buildroot make variables that name where `br_package` was built:
+  `<PKG>_DIR`, the exact build dir holding its `.files-list*.txt`, and
+  `<PKG>_BASENAME_RAW`, the name of its licence dir under
+  `legal-info/licenses/`.
+
+  **Backends ask Buildroot for these with `make printvars` rather than glob for
+  them.** `build/<pkg>-*` also matches every package whose name extends this
+  one's (`docker-cli-*` takes in `docker-cli-buildx-<version>`), and the stable
+  output dir is shared by every nbpr package built for a system, so it can hold
+  two versions of the same Buildroot package.
+  """
+  @spec dir_vars(String.t()) :: {dir :: String.t(), basename :: String.t()}
+  def dir_vars(br_package) when is_binary(br_package) do
+    symbol = Defconfig.br_symbol(br_package)
+    {"#{symbol}_DIR", "#{symbol}_BASENAME_RAW"}
+  end
+
+  @doc false
+  @spec printvars_args(Path.t(), String.t()) :: [String.t()]
+  def printvars_args(output_dir, br_package) do
+    {dir_var, basename_var} = dir_vars(br_package)
+    make_args(output_dir, ["-s", "printvars", "VARS=#{dir_var} #{basename_var}"])
+  end
+
+  @doc """
+  Parses `make printvars` output (`NAME=value`, one per line) into a map.
+  Lines without an `=` are ignored; a value may itself contain `=`.
+  """
+  @spec parse_printvars(String.t()) :: %{String.t() => String.t()}
+  def parse_printvars(output) when is_binary(output) do
+    output
+    |> String.split("\n", trim: true)
+    |> Enum.flat_map(fn line ->
+      case String.split(line, "=", parts: 2) do
+        [name, value] -> [{name, value}]
+        _ -> []
+      end
+    end)
+    |> Map.new()
   end
 end

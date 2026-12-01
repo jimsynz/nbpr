@@ -75,6 +75,18 @@ defmodule NBPR.BrPackage do
                        doc:
                          "Path to a vendored BR external tree. Mutually exclusive with `:br_package`."
                      ],
+                     br_packages: [
+                       type: {:list, :string},
+                       default: [],
+                       doc:
+                         "The Buildroot packages to build from a vendored tree, in dependency order, when there is more than one — a runtime, its driver and its firmware, say. Each is enabled, built and harvested, and their outputs merge into one artefact. Only valid with `:br_external_path`. Leave it unset for a tree holding one package named after this one, which is what `:br_external_path` alone builds."
+                     ],
+                     rootfs_paths: [
+                       type: {:list, :string},
+                       default: [],
+                       doc:
+                         "Subtrees of the package's target output that go to the real root filesystem instead of the package's `priv`, relative to `/`: `\"lib/firmware\"` for firmware a driver loads at probe time, since the kernel's loader searches only `/lib/firmware`. `\"usr/lib\"` puts shared libraries on the dynamic loader's default path, which is what a NIF linking them needs: the `LD_LIBRARY_PATH` that NBPR exports at boot never reaches a NIF's `dlopen`. **Routed files share the rootfs with every other package**, and two packages routing the same path collide with nothing to say so; the last one installed wins."
+                     ],
                      upstream_version: [
                        type: :string,
                        doc:
@@ -120,6 +132,12 @@ defmodule NBPR.BrPackage do
                        default: [],
                        doc:
                          "Where to fetch prebuilt artefact tarballs. Supports `{:oci, \"registry.example.com/<owner>\"}`, as well as `{:ghcr, \"ghcr.io/<owner>\"}` and `{:github_releases, \"<owner>/<repo>\"}`. Sites are tried in order; first one to resolve and download wins."
+                     ],
+                     targets: [
+                       type: {:list, :atom},
+                       default: [],
+                       doc:
+                         "The Nerves targets the CI prebuild matrix builds this package for, e.g. `[:rpi5]`. Empty, the default, means every target in the workspace. For hardware-specific packages — a PCIe driver for one board's slot, an SoC accelerator — where an artefact for every other board is CI time spent on something nobody can use. It narrows prebuilding only: a consumer on another target still gets a source build."
                      ]
                    )
 
@@ -167,6 +185,7 @@ defmodule NBPR.BrPackage do
   def build_metadata!(use_opts, caller_module) do
     validated = NimbleOptions.validate!(use_opts, @use_opts_schema)
     validate_br_source!(validated)
+    validate_rootfs_paths!(validated[:rootfs_paths])
     validate_runtime_env!(validated[:runtime_env])
 
     {build_opts_clean, build_opt_extensions} =
@@ -182,6 +201,8 @@ defmodule NBPR.BrPackage do
       homepage: validated[:homepage],
       br_package: validated[:br_package],
       br_external_path: validated[:br_external_path],
+      br_packages: validated[:br_packages],
+      rootfs_paths: validated[:rootfs_paths],
       upstream_version: validated[:upstream_version],
       build_opts: build_opts_clean,
       build_opt_extensions: build_opt_extensions,
@@ -189,7 +210,8 @@ defmodule NBPR.BrPackage do
       kernel_modules: validated[:kernel_modules],
       runtime_env: validated[:runtime_env],
       unsupported_libc: validated[:unsupported_libc],
-      artifact_sites: validated[:artifact_sites]
+      artifact_sites: validated[:artifact_sites],
+      targets: validated[:targets]
     }
   end
 
@@ -229,18 +251,35 @@ defmodule NBPR.BrPackage do
   end
 
   defp validate_br_source!(validated) do
-    case {validated[:br_package], validated[:br_external_path]} do
-      {nil, nil} ->
+    case {validated[:br_package], validated[:br_external_path], validated[:br_packages]} do
+      {nil, nil, _} ->
         raise ArgumentError,
               "NBPR.BrPackage: must specify exactly one of :br_package or :br_external_path"
 
-      {pkg, path} when is_binary(pkg) and is_binary(path) ->
+      {pkg, path, _} when is_binary(pkg) and is_binary(path) ->
         raise ArgumentError,
               "NBPR.BrPackage: :br_package and :br_external_path are mutually exclusive"
+
+      {pkg, nil, [_ | _]} when is_binary(pkg) ->
+        raise ArgumentError,
+              "NBPR.BrPackage: :br_packages is only valid with :br_external_path; " <>
+                "a mainline :br_package builds exactly itself"
 
       _ ->
         :ok
     end
+  end
+
+  # Each entry is joined onto the package's target tree and onto the rootfs
+  # overlay, so anything that could escape either is refused at compile time.
+  defp validate_rootfs_paths!(paths) do
+    Enum.each(paths, fn path ->
+      if path == "" or Path.type(path) != :relative or ".." in Path.split(path) do
+        raise ArgumentError,
+              "NBPR.BrPackage: rootfs_paths entries must be relative paths under / " <>
+                "with no `..`, like \"lib/firmware\"; got #{inspect(path)}"
+      end
+    end)
   end
 
   defp validate_runtime_env!(runtime_env) do
