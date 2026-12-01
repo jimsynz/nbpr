@@ -351,6 +351,55 @@ is `nbpr_bluez_alsa` here, since Hex takes no hyphen. The external
 tree is yours, so give the directory under `package/` the same name as
 the package and there's nothing to reconcile.
 
+### A tree with several packages
+
+Some upstreams are more than one Buildroot package: a userspace
+runtime, the kernel driver it talks to and the firmware that driver
+loads, each from its own repository and each with its own `.mk`. Name
+them in `br_packages:`, in dependency order, and give their
+directories under `package/` whatever names Buildroot should know them
+by:
+
+```elixir
+use NBPR.BrPackage,
+  version: 1,
+  br_external_path: "buildroot",
+  br_packages: ["spdlog_hailort", "hailort", "hailort-firmware", "hailort-drivers"],
+  rootfs_paths: ["lib/firmware", "usr/lib"],
+  targets: [:rpi5],
+  kernel_modules: ["hailo1x_pci"],
+  description: "..."
+```
+
+Each one is enabled in the defconfig, built and harvested in turn, and
+the harvests merge into one artefact. `br_packages:` is refused on a
+mainline package, which builds exactly the one it names.
+
+### Files the rootfs has to hold
+
+A package's target files install into its `priv/`, which is right for
+nearly everything and wrong for two kinds of file:
+
+- **Firmware a driver loads.** The kernel's firmware loader searches
+  `/lib/firmware` and nowhere else.
+- **A library a NIF links.** The `LD_LIBRARY_PATH` that NBPR exports at
+  boot reaches programs the BEAM spawns, but the dynamic loader read
+  that variable once, when the BEAM started, so a NIF's `dlopen` never
+  sees it. The library has to be on the loader's default path.
+
+`rootfs_paths:` names subtrees, relative to `/`, that go to the
+firmware's rootfs overlay instead. **The rootfs is shared with every
+other package**: two that route the same file collide with nothing to
+say so, and whichever installs last wins. Route as little as you can,
+and say in the moduledoc what can't be installed alongside the package.
+
+### Packages for one board
+
+`targets:` limits the CI prebuild matrix to the boards it names — a
+PCIe driver for one board's slot, an accelerator only one SoC has. It
+narrows prebuilding and nothing else: a consumer on another target
+still gets a source build.
+
 ### What the build does differently
 
 Two things, and neither is yours to arrange:
@@ -374,3 +423,9 @@ to bump. Keep `@version` in `mix.exs` and `<NAME>_VERSION` in the `.mk`
 in step: the first is what Hex resolves and the second is what actually
 gets built, and a pair that disagree ship a tarball whose version is a
 lie.
+
+The artefact cache key sees neither the tree's contents nor
+`br_packages:` and `rootfs_paths:`. All three are the recipe, and a
+recipe change ships as a new package version, which the key does see.
+Change any of them without one and every cache that holds the old
+artefact keeps serving it.
