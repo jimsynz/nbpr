@@ -13,8 +13,9 @@ defmodule NBPR.Pack do
 
   - `target/` → installed into the package's `priv/` (binaries, libraries,
     package-specific configs)
-  - `staging/` → installed into the build sysroot for NIF cross-compilation
-    (currently unused by the installer)
+  - `staging/` → installed at `<build_path>/nbpr/staging/<app>` for NIF
+    cross-compilation (`Mix.Tasks.Nbpr.Fetch.staging_dir_for/1`); never
+    shipped in the firmware
   - `rootfs/` → installed into Nerves' `build_rootfs_overlay` so the files
     end up at standard rootfs paths in the firmware (kernel modules,
     daemons that hardcode `/etc/foo.conf`, etc.)
