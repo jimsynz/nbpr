@@ -56,6 +56,13 @@ defmodule Mix.Tasks.Nbpr.Fetch do
     system_version = system_version!(system_app)
     packages = discover_packages()
 
+    # **The overlay is rebuilt from scratch on every run**, including one with
+    # no packages left, so a file a package stopped routing to the rootfs (or
+    # a package dropped from deps) doesn't keep shipping. Nothing else is lost:
+    # `mix firmware`, which the `firmware` alias runs next, recreates the dir
+    # and rewrites its own `erlinit.config` into it.
+    File.rm_rf!(build_rootfs_overlay_dir())
+
     case packages do
       [] ->
         Mix.shell().info("[nbpr] no nbpr packages in deps; nothing to fetch.")
@@ -80,7 +87,13 @@ defmodule Mix.Tasks.Nbpr.Fetch do
   # with the full list — so a missing `.so` surfaces at build time rather than
   # one boot at a time. Non-fatal: a gate can come once it's proven out.
   defp check_shared_libraries(packages) do
-    base_dirs = LibCheck.base_lib_dirs(apply(Nerves.Env, :system_path, []))
+    # A library a package routes to the rootfs (`rootfs_paths: ["usr/lib"]`)
+    # is in no priv/: it's in the overlay, on the loader's default path.
+    overlay = build_rootfs_overlay_dir()
+
+    base_dirs =
+      LibCheck.base_lib_dirs(apply(Nerves.Env, :system_path, [])) ++
+        Enum.filter([Path.join(overlay, "usr/lib"), Path.join(overlay, "lib")], &File.dir?/1)
 
     cond do
       not Elf.available?() ->

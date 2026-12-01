@@ -12,8 +12,11 @@ defmodule NBPR.Buildroot.Harvest do
         └── host/          # build-host artefacts (skipped — not for distribution)
 
   Harvest returns the appropriate `:target` and `:staging` source paths
-  if they exist; legal-info aggregation, source-tarball collection, and
-  `rootfs/` categorisation (for kmod files etc.) are not yet automated.
+  if they exist; source-tarball collection is not yet automated.
+
+  A package that builds several Buildroot packages (`br_packages:`), or routes
+  part of its target tree to the rootfs (`rootfs_paths:`), goes through
+  `merge_into!/2` and `route_rootfs!/2` on the way to `NBPR.Pack`.
   """
 
   @doc """
@@ -50,6 +53,63 @@ defmodule NBPR.Buildroot.Harvest do
 
     sources
   end
+
+  @doc """
+  Overlays one harvest's `sources` onto the tree at `root`
+  (`root/{target,staging,legal-info}`), creating it as needed. Symlinks are
+  copied as symlinks.
+
+  Called once per Buildroot package, straight after its build: the Shell
+  backend clears its extract dir at the start of every build, so a harvest
+  doesn't survive the next package's.
+  """
+  @spec merge_into!(NBPR.Pack.sources(), Path.t()) :: :ok
+  def merge_into!(sources, root) when is_map(sources) and is_binary(root) do
+    Enum.each(sources, fn {key, src} ->
+      dest = Path.join(root, dir_name(key))
+      File.mkdir_p!(dest)
+      File.cp_r!(src, dest)
+    end)
+  end
+
+  @doc """
+  Moves each of `rootfs_paths` out of `root/target` into `root/rootfs`, and
+  returns the `NBPR.Pack.sources()` map for whatever `root` now holds.
+
+  `target/` installs into the package's `priv`; `rootfs/` installs into the
+  firmware's rootfs overlay. A path the target tree doesn't have is skipped,
+  so a package can route `lib/firmware` without every build shipping some.
+  """
+  @spec route_rootfs!(Path.t(), [String.t()]) :: NBPR.Pack.sources()
+  def route_rootfs!(root, rootfs_paths) when is_binary(root) and is_list(rootfs_paths) do
+    target = Path.join(root, "target")
+    rootfs = Path.join(root, "rootfs")
+
+    Enum.each(rootfs_paths, fn rel ->
+      from = Path.join(target, rel)
+
+      if File.exists?(from) do
+        # Copy-then-remove rather than rename, so two entries where one sits
+        # inside the other (`usr/lib/foo`, then `usr/lib`) merge.
+        to = Path.join(rootfs, rel)
+        File.mkdir_p!(Path.dirname(to))
+        File.cp_r!(from, to)
+        File.rm_rf!(from)
+      end
+    end)
+
+    Map.new(
+      for key <- [:target, :staging, :rootfs, :legal_info],
+          path = Path.join(root, dir_name(key)),
+          File.dir?(path),
+          do: {key, path}
+    )
+  end
+
+  defp dir_name(:target), do: "target"
+  defp dir_name(:staging), do: "staging"
+  defp dir_name(:rootfs), do: "rootfs"
+  defp dir_name(:legal_info), do: "legal-info"
 
   defp maybe_add(map, key, path) do
     if File.dir?(path), do: Map.put(map, key, path), else: map

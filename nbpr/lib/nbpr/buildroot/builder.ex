@@ -14,8 +14,10 @@ defmodule NBPR.Buildroot.Builder do
     3. Render a defconfig that layers the package + its `build_opts` on top
        of the active system's `nerves_defconfig`.
     4. Run BR (`<pkg>-dirclean && <pkg>`) against a stable per-(system,
-       BR-version) output dir, in Docker on non-Linux hosts.
-    5. Filter per-package output via BR's files-list (runtime-only).
+       BR-version) output dir, in Docker on non-Linux hosts — once per
+       Buildroot package, for a vendored tree that lists several.
+    5. Filter per-package output via BR's files-list (runtime-only), merging
+       the packages' outputs and moving `rootfs_paths` out of the target tree.
     6. Pack into the canonical artefact tarball at `output_dir/`.
 
   Returns the absolute path to the produced tarball.
@@ -67,17 +69,41 @@ defmodule NBPR.Buildroot.Builder do
 
     deps_path = Mix.Project.deps_path()
     mounts = Enum.reject([deps_path, external_tree], &is_nil/1)
-    br_name = NBPR.Package.br_name(pkg)
 
-    harvest_dir =
-      Build.build!(br_source, output_dir_br, defconfig_text, br_name, extra_env,
-        extra_mounts: mounts
-      )
+    build_one = fn br_name ->
+      br_source
+      |> Build.build!(output_dir_br, defconfig_text, br_name, extra_env, extra_mounts: mounts)
+      |> Harvest.harvest!(br_name)
+    end
 
-    sources = Harvest.harvest!(harvest_dir, br_name)
-    tarball = Pack.pack!(inputs, sources, output_dir)
+    tarball =
+      case {NBPR.Package.br_names(pkg), pkg.rootfs_paths} do
+        # One Buildroot package and nothing routed: its harvest is the artefact.
+        {[br_name], []} ->
+          Pack.pack!(inputs, build_one.(br_name), output_dir)
+
+        {br_names, rootfs_paths} ->
+          pack_merged!(inputs, br_names, rootfs_paths, build_one, output_dir)
+      end
+
     NBPR.Artifact.Registry.publish_after_build!(inputs, tarball)
     tarball
+  end
+
+  # Builds each Buildroot package in order, overlaying its harvest onto one
+  # tree, then routes `rootfs_paths` out of that tree's target and packs it.
+  # Each harvest is merged before the next build starts, because the Shell
+  # backend clears its extract dir at the start of every build.
+  defp pack_merged!(inputs, br_names, rootfs_paths, build_one, output_dir) do
+    merged = Path.join(output_dir, ".merged-#{inputs.package_name}")
+    File.rm_rf!(merged)
+
+    try do
+      Enum.each(br_names, &Harvest.merge_into!(build_one.(&1), merged))
+      Pack.pack!(inputs, Harvest.route_rootfs!(merged, rootfs_paths), output_dir)
+    after
+      File.rm_rf!(merged)
+    end
   end
 
   @doc """

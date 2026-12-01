@@ -58,6 +58,14 @@ Both paths produce byte-identical output for the same inputs. That's
 deliberate — the cache key encodes everything that affects the
 artefact, so a prebuilt is by definition "what we'd have built".
 
+Not every file can live in `priv/`. The kernel loads a driver's
+firmware from `/lib/firmware` only, and a NIF resolves the libraries it
+links against the loader's default path, never the `LD_LIBRARY_PATH`
+NBPR sets after the BEAM has started. A package names such subtrees in
+`rootfs_paths:`, and they go to the firmware's rootfs overlay instead
+of its `priv/` — shared ground, where two packages routing the same
+file collide silently.
+
 ## The cache-key model
 
 Published artefacts are immutable. Re-publishing the same key is
