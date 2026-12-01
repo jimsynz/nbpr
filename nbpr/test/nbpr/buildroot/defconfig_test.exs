@@ -326,6 +326,40 @@ defmodule NBPR.Buildroot.DefconfigTest do
     end
   end
 
+  describe "render!/4 with a vendored tree listing several packages" do
+    test "enables each of them, in order, and no package named after the nbpr one", %{tmp: tmp} do
+      sys_defconfig = Path.join(tmp, "nerves_defconfig")
+      File.write!(sys_defconfig, "BR2_arm=y\n")
+
+      package = %NBPR.Package{
+        name: :hailo10,
+        version: 1,
+        module: NBPR.Hailo10,
+        description: "x",
+        br_external_path: "buildroot",
+        br_packages: ["spdlog_hailort", "hailort", "hailort-drivers"],
+        build_opts: [],
+        build_opt_extensions: %{},
+        daemons: [],
+        kernel_modules: [],
+        artifact_sites: []
+      }
+
+      out = Defconfig.render!(package, sys_defconfig, Path.join(tmp, "br"), [])
+
+      lines = String.split(out, "\n")
+
+      assert Enum.filter(lines, &String.starts_with?(&1, "BR2_PACKAGE_HAILO")) ++
+               Enum.filter(lines, &String.starts_with?(&1, "BR2_PACKAGE_SPDLOG")) == [
+               "BR2_PACKAGE_HAILORT=y",
+               "BR2_PACKAGE_HAILORT_DRIVERS=y",
+               "BR2_PACKAGE_SPDLOG_HAILORT=y"
+             ]
+
+      refute out =~ "BR2_PACKAGE_HAILO10=y"
+    end
+  end
+
   describe "render!/4 with a nested package" do
     test "emits the gating symbol before the package's own", %{tmp: tmp} do
       sys_defconfig = Path.join(tmp, "nerves_defconfig")

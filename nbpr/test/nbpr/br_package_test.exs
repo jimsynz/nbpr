@@ -73,6 +73,16 @@ defmodule NBPR.BrPackageTest do
       kernel_modules: ["spl", "zfs"]
   end
 
+  defmodule TestVendoredSeveral do
+    use NBPR.BrPackage,
+      version: 1,
+      br_external_path: "buildroot",
+      br_packages: ["hailort", "hailort-firmware", "hailort-drivers"],
+      rootfs_paths: ["lib/firmware", "usr/lib"],
+      targets: [:rpi5],
+      description: "test vendored tree that splits its upstream into several packages"
+  end
+
   defmodule TestWithSites do
     use NBPR.BrPackage,
       version: 1,
@@ -328,6 +338,45 @@ defmodule NBPR.BrPackageTest do
 
       assert NBPR.BrPackageTest.GoodRuntimeEnv.__nbpr_package__().runtime_env ==
                [{"XTABLES_LIBDIR", "${NBPR_PRIV}/usr/lib/xtables"}]
+    end
+  end
+
+  describe "br_packages, rootfs_paths and targets" do
+    test "default to empty, which builds and installs exactly as before" do
+      pkg = TestDaemonless.__nbpr_package__()
+
+      assert pkg.br_packages == []
+      assert pkg.rootfs_paths == []
+      assert pkg.targets == []
+      assert Package.br_names(pkg) == ["jq"]
+    end
+
+    test "carry a vendored tree's packages, routed paths and targets" do
+      pkg = TestVendoredSeveral.__nbpr_package__()
+
+      assert Package.br_names(pkg) == ["hailort", "hailort-firmware", "hailort-drivers"]
+      assert pkg.rootfs_paths == ["lib/firmware", "usr/lib"]
+      assert pkg.targets == [:rpi5]
+    end
+
+    test "br_packages is refused on a mainline package" do
+      assert_raise ArgumentError, ~r/only valid with :br_external_path/, fn ->
+        NBPR.BrPackage.build_metadata!(
+          [version: 1, br_package: "jq", br_packages: ["jq"], description: "d"],
+          Nope
+        )
+      end
+    end
+
+    for bad <- ["/lib/firmware", "../etc", "lib/../../etc", ""] do
+      test "rootfs_paths refuses #{inspect(bad)}" do
+        assert_raise ArgumentError, ~r/rootfs_paths entries must be relative/, fn ->
+          NBPR.BrPackage.build_metadata!(
+            [version: 1, br_package: "x", description: "d", rootfs_paths: [unquote(bad)]],
+            Nope
+          )
+        end
+      end
     end
   end
 
