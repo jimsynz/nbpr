@@ -46,7 +46,7 @@ defmodule NBPR.Buildroot.Backend.Shell do
 
     extract_dir = output_dir <> ".extract"
     File.rm_rf!(extract_dir)
-    build_dir = locate_build_dir!(output_dir, spec.br_package)
+    {build_dir, basename} = package_dirs!(spec)
     pp_src = Path.join([output_dir, "per-package", spec.br_package])
     pp_dst = Path.join([extract_dir, "per-package", spec.br_package])
 
@@ -65,7 +65,7 @@ defmodule NBPR.Buildroot.Backend.Shell do
 
     finalize!(Path.join(pp_dst, "target"), Path.join(pp_src, "host/bin"), output_dir)
 
-    collect_legal_info!(output_dir, spec.br_package, pp_dst)
+    collect_legal_info!(output_dir, spec.br_package, basename, pp_dst)
 
     extract_dir
   end
@@ -101,10 +101,10 @@ defmodule NBPR.Buildroot.Backend.Shell do
     System.get_env("IN_NERVES_DEV_SHELL") == "1" or File.dir?("/home/nerves/project")
   end
 
-  defp collect_legal_info!(output_dir, br_package, pp_dst) do
-    pattern = Path.join([output_dir, "legal-info", "licenses", "#{br_package}-*"])
+  defp collect_legal_info!(output_dir, br_package, basename, pp_dst) do
+    licenses_dir = Path.join([output_dir, "legal-info", "licenses", basename])
 
-    with [licenses_dir | _] <- Path.wildcard(pattern) |> Enum.filter(&File.dir?/1),
+    with true <- basename != "" and File.dir?(licenses_dir),
          license_files = list_files(licenses_dir),
          [_ | _] <- license_files do
       legal_info_dir = Path.join(pp_dst, "legal-info")
@@ -123,21 +123,6 @@ defmodule NBPR.Buildroot.Backend.Shell do
     |> Path.wildcard()
     |> Enum.filter(&File.regular?/1)
     |> Enum.sort()
-  end
-
-  defp locate_build_dir!(output_dir, br_package) do
-    pattern = Path.join([output_dir, "build", "#{br_package}-*"])
-
-    case Path.wildcard(pattern) |> Enum.filter(&File.dir?/1) do
-      [dir] ->
-        dir
-
-      [] ->
-        raise "could not locate build dir for #{br_package} under #{Path.dirname(pattern)}"
-
-      many ->
-        raise "multiple build dirs match #{pattern}: #{inspect(many)}"
-    end
   end
 
   # Locates the per-package STAGING_DIR. With a Nerves (external) toolchain,
@@ -214,5 +199,27 @@ defmodule NBPR.Buildroot.Backend.Shell do
       {_, status} ->
         raise "Buildroot `#{cmd}` failed with exit status #{status}"
     end
+  end
+
+  # The exact build dir and licence-dir name, from Buildroot itself. See
+  # `NBPR.Buildroot.Build.dir_vars/1` for why this isn't a glob.
+  defp package_dirs!(spec) do
+    {dir_var, basename_var} = Build.dir_vars(spec.br_package)
+    args = Build.printvars_args(spec.output_dir, spec.br_package)
+
+    vars =
+      case System.cmd("make", args, cd: spec.br_source, env: spec.env ++ @scrubbed_env) do
+        {output, 0} -> Build.parse_printvars(output)
+        {output, status} -> raise "Buildroot `make printvars` failed (exit #{status}): #{output}"
+      end
+
+    build_dir = Map.get(vars, dir_var)
+
+    unless is_binary(build_dir) and File.dir?(build_dir) do
+      raise "Buildroot reports no build dir for #{spec.br_package} " <>
+              "(#{dir_var}=#{inspect(build_dir)})"
+    end
+
+    {build_dir, Map.get(vars, basename_var, "")}
   end
 end
