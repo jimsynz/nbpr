@@ -138,9 +138,13 @@ defmodule NBPR.Buildroot.Backend.Container do
     String.replace(s, ~r/[^A-Za-z0-9_-]/, "_")
   end
 
-  defp build_script(build_path, defconfig_host, br_source, br_package, extract_dir, do_chown) do
+  @doc false
+  @spec build_script(Path.t(), Path.t(), Path.t(), String.t(), Path.t(), boolean()) ::
+          String.t()
+  def build_script(build_path, defconfig_host, br_source, br_package, extract_dir, do_chown) do
     pp_src = "#{build_path}/per-package/#{br_package}"
     pp_dst = "#{extract_dir}/per-package/#{br_package}"
+    {dir_var, basename_var} = NBPR.Buildroot.Build.dir_vars(br_package)
 
     """
     set -euo pipefail
@@ -174,10 +178,17 @@ defmodule NBPR.Buildroot.Backend.Container do
     rm -rf #{shell_quote(pp_dst)}
     mkdir -p #{shell_quote(pp_dst)}/target #{shell_quote(pp_dst)}/staging
 
-    BUILD_DIR=$(ls -d #{shell_quote(build_path)}/build/#{br_package}-*/ 2>/dev/null | head -1)
-    BUILD_DIR="${BUILD_DIR%/}"
+    # Ask Buildroot where it built the package rather than globbing for it:
+    # `build/<pkg>-*` also matches any package whose name extends this one's
+    # (`docker-cli-*` takes in `docker-cli-buildx-<version>`), and this volume
+    # is shared by every nbpr package built for the system, so it can hold two
+    # versions of the same Buildroot package. `<PKG>_DIR` is the exact build
+    # dir; `<PKG>_BASENAME_RAW` names the licence dir under legal-info/.
+    BR_VARS=$(make -s O=#{shell_quote(build_path)} printvars #{shell_quote("VARS=#{dir_var} #{basename_var}")})
+    BUILD_DIR=$(printf '%s\\n' "$BR_VARS" | sed -n 's/^#{dir_var}=//p')
+    BASENAME_RAW=$(printf '%s\\n' "$BR_VARS" | sed -n 's/^#{basename_var}=//p')
     if [ -z "$BUILD_DIR" ] || [ ! -d "$BUILD_DIR" ]; then
-      echo "could not locate build dir for #{br_package} under #{build_path}/build/" >&2
+      echo "Buildroot reports no build dir for #{br_package} (#{dir_var}='$BUILD_DIR')" >&2
       exit 1
     fi
 
@@ -239,12 +250,10 @@ defmodule NBPR.Buildroot.Backend.Container do
     # Concatenate upstream licence files into a single `legal-info/<pkg>.txt`,
     # matching the canonical artefact layout. Empty / missing licences-dir is
     # not fatal (some packages don't declare `FOO_LICENSE_FILES`).
-    # `|| true`: under `set -euo pipefail` a non-matching glob makes `ls` exit
-    # non-zero and (via pipefail) aborts the script. A package with no licence
-    # files (e.g. a proprietary firmware blob) legitimately has no licences dir.
-    LICENSE_DIR=$(ls -d #{shell_quote(build_path)}/legal-info/licenses/#{br_package}-*/ 2>/dev/null | head -1 || true)
-    LICENSE_DIR="${LICENSE_DIR%/}"
-    if [ -n "$LICENSE_DIR" ] && [ -d "$LICENSE_DIR" ]; then
+    # A package with no licence files (e.g. a proprietary firmware blob)
+    # legitimately has no licences dir.
+    LICENSE_DIR=#{shell_quote(build_path)}/legal-info/licenses/"$BASENAME_RAW"
+    if [ -n "$BASENAME_RAW" ] && [ -d "$LICENSE_DIR" ]; then
       mkdir -p #{shell_quote(pp_dst)}/legal-info
       LICENSE_FILES=$(find "$LICENSE_DIR" -type f | sort)
       if [ -n "$LICENSE_FILES" ]; then
