@@ -142,7 +142,7 @@ caches its working tree per target/system-version.
 A successful build leaves a `nbpr_<name>-<version>-<system>-<key>.tar.gz`
 in `/tmp/build`. If the tarball is there, the package built. If not,
 the build runner prints the offending step. Buildroot's per-package
-logs live under `~/.local/share/nerves/nbpr/build/<system>-<br-vsn>/`
+logs live under `~/.local/share/nerves/nbpr/build/<system>-<system-vsn>-<br-vsn>/`
 — `<package>-build.log` and friends usually point at the root cause.
 
 ## 7. Smoke-test in a Nerves project

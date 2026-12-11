@@ -14,7 +14,7 @@ defmodule NBPR.Buildroot.Builder do
     3. Render a defconfig that layers the package + its `build_opts` on top
        of the active system's `nerves_defconfig`.
     4. Run BR (`<pkg>-dirclean && <pkg>`) against a stable per-(system,
-       BR-version) output dir, in Docker on non-Linux hosts.
+       system-version, BR-version) output dir, in Docker on non-Linux hosts.
     5. Filter per-package output via BR's files-list (runtime-only).
     6. Pack into the canonical artefact tarball at `output_dir/`.
 
@@ -51,7 +51,7 @@ defmodule NBPR.Buildroot.Builder do
     {:ok, nerves_system_br_path} = Buildroot.nerves_system_br_path()
     {:ok, br_version} = Buildroot.br_version(nerves_system_br_path)
 
-    output_dir_br = stable_output_dir(inputs.system_app, br_version)
+    output_dir_br = stable_output_dir(inputs.system_app, inputs.system_version, br_version)
     defconfig_text = render_defconfig!(pkg, system_source_path, br_source, inputs.build_opts)
 
     # **`BR2_EXTERNAL` takes more than one tree, separated by colons.** A vendored
@@ -81,14 +81,21 @@ defmodule NBPR.Buildroot.Builder do
   end
 
   @doc """
-  Returns the stable per-(system, BR-version) BR output dir. Reusing across
-  builds keeps the toolchain extraction, host-skeleton, and unchanged packages
-  cached; `make olddefconfig` reconciles defconfig drift.
+  Returns the stable per-(system, system-version, BR-version) BR output dir.
+  Builds for the same system release reuse the toolchain and unchanged packages.
+  Different system releases must use separate trees: Buildroot does not
+  invalidate built packages when their configuration changes, so sharing a tree
+  can compile kernel modules against a previous release's kernel.
+
+  Legacy output dirs without a system version (and their container volumes)
+  are no longer reused and can be removed manually. Previously cached or
+  published artefacts are unaffected; incorrect artefacts must be removed
+  and rebuilt.
   """
-  @spec stable_output_dir(atom(), String.t()) :: Path.t()
-  def stable_output_dir(system_app, br_version)
-      when is_atom(system_app) and is_binary(br_version) do
-    Path.join([data_dir(), "nbpr", "build", "#{system_app}-#{br_version}"])
+  @spec stable_output_dir(atom(), String.t(), String.t()) :: Path.t()
+  def stable_output_dir(system_app, system_version, br_version)
+      when is_atom(system_app) and is_binary(system_version) and is_binary(br_version) do
+    Path.join([data_dir(), "nbpr", "build", "#{system_app}-#{system_version}-#{br_version}"])
   end
 
   defp data_dir do

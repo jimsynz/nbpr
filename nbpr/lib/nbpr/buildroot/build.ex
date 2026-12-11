@@ -16,11 +16,12 @@ defmodule NBPR.Buildroot.Build do
   ## Output dir reuse
 
   The caller supplies the `output_dir`. For interactive speed, use a
-  stable per-(system, BR-version) path — the toolchain extraction,
+  stable per-(system, system-version, BR-version) path — the toolchain extraction,
   host-skeleton, host-fakedate, and other shared steps then survive
   between invocations and only the package being rebuilt actually
-  compiles. `make olddefconfig` reconciles defconfig drift across
-  builds (e.g. enabling a different `BR2_PACKAGE_*=y`).
+  compiles. `make olddefconfig` resolves the configuration, but does not
+  invalidate already-built dependencies when it changes. Never share an
+  output dir between system releases, even if their BR versions match.
   """
 
   alias NBPR.Buildroot.Backend

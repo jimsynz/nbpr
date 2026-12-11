@@ -82,7 +82,7 @@ GitHub Issues. Useful things to include:
 - Whether the failure is reproducible from a clean checkout.
 
 For build failures, the Buildroot logs are usually the most useful
-artefact. They live under `~/.local/share/nerves/nbpr/build/<system>-<br-version>/`
+artefact. They live under `~/.local/share/nerves/nbpr/build/<system>-<system-version>-<br-version>/`
 after a `mix nbpr.build` run; attach the output of the failing
 Buildroot step.
 
