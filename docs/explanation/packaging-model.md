@@ -128,6 +128,31 @@ tools packaged as a regular NBPR package), and
 `depends:` field via `modinfo`), and `insmod`s it by path. Modules the
 system already indexes fall back to plain `modprobe`.
 
+### NIFs that link a package's library
+
+An artefact's `target/` slice is runtime-only: headers and pkg-config
+files are dropped from it. Its `staging/` slice keeps them, and
+`mix nbpr.fetch` installs that slice for every package at
+`_build/<target>_<env>/nbpr/staging/<app>`
+(`Mix.Tasks.Nbpr.Fetch.staging_dir_for/1`), where a NIF's build can
+point its compiler:
+
+    -I <staging>/usr/include -L <staging>/usr/lib
+
+It's outside `priv/`, so none of it ships in the firmware, and it's the
+project's own build dir, so it holds exactly the artefact this project
+fetched. One limit: `mix nbpr.fetch` runs from the `firmware` alias,
+after Mix has compiled the project's dependencies, so on a clean build
+a NIF dependency compiles before its headers exist and has to be
+recompiled once they do.
+
+Compiling is half of it. The `LD_LIBRARY_PATH` that NBPR exports at
+boot reaches programs the BEAM spawns, but not a NIF: the dynamic
+loader reads that variable once, when the BEAM process starts, and a
+NIF's `dlopen` resolves its dependencies against what it read then. A
+NIF that links a package's library needs that library on the loader's
+default path, or `dlopen`ed by absolute path before the NIF loads.
+
 ## What stays unchanged
 
 The Nerves system layer is untouched. The kernel config is untouched.
