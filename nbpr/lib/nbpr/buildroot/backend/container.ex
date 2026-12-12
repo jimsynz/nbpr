@@ -23,9 +23,9 @@ defmodule NBPR.Buildroot.Backend.Container do
   hardlinks, so the BR build dir cannot be a bind mount on those hosts.
 
   Instead the build dir lives in a **named volume** keyed by
-  `(system, BR version)`:
+  `(system, system version, BR version)`:
 
-    - `nbpr_build_<system>_<br_version>` — persistent across runs
+    - `nbpr_build_<system>-<system_version>-<br_version>` — persistent across runs
     - mounted inside the container at the same path the host would use
       (so env vars like `BR2_DL_DIR`, `NERVES_DEFCONFIG_DIR` work
       without path translation)

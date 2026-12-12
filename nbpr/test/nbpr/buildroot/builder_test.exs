@@ -3,6 +3,49 @@ defmodule NBPR.Buildroot.BuilderTest do
 
   alias NBPR.Buildroot.Builder
 
+  describe "stable_output_dir/3" do
+    test "isolates system releases sharing the same Buildroot version" do
+      old = Builder.stable_output_dir(:nerves_system_rpi3, "2.2.4", "2026.08.2")
+      new = Builder.stable_output_dir(:nerves_system_rpi3, "2.2.5", "2026.08.2")
+
+      refute old == new
+      assert Path.basename(new) == "nerves_system_rpi3-2.2.5-2026.08.2"
+      assert new == Builder.stable_output_dir(:nerves_system_rpi3, "2.2.5", "2026.08.2")
+
+      # Neither release may reuse the legacy, unversioned build tree.
+      legacy = Path.join(Path.dirname(new), "nerves_system_rpi3-2026.08.2")
+      refute old == legacy
+      refute new == legacy
+    end
+
+    test "isolates systems and Buildroot versions" do
+      paths = [
+        Builder.stable_output_dir(:nerves_system_rpi3, "2.2.5", "2026.08.2"),
+        Builder.stable_output_dir(:nerves_system_rpi4, "2.2.5", "2026.08.2"),
+        Builder.stable_output_dir(:nerves_system_rpi3, "2.2.5", "2026.08.3")
+      ]
+
+      assert length(Enum.uniq(paths)) == 3
+    end
+
+    test "container volumes inherit system release isolation" do
+      volumes =
+        for version <- ["2.2.4", "2.2.5"] do
+          :nerves_system_rpi3
+          |> Builder.stable_output_dir(version, "2026.08.2")
+          |> Path.basename()
+          |> NBPR.Buildroot.Backend.Container.volume_name()
+        end
+
+      assert volumes == [
+               "nbpr_build_nerves_system_rpi3-2_2_4-2026_08_2",
+               "nbpr_build_nerves_system_rpi3-2_2_5-2026_08_2"
+             ]
+
+      refute "nbpr_build_nerves_system_rpi3-2026_08_2" in volumes
+    end
+  end
+
   describe "libc_of_system/1" do
     test "reads musl from the system's toolchain kconfig" do
       system = system_with!("BR2_TOOLCHAIN_EXTERNAL_CUSTOM_MUSL=y\n")
