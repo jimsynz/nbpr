@@ -85,7 +85,7 @@ defmodule NBPR.BrPackage do
                        type: {:list, :string},
                        default: [],
                        doc:
-                         "Subtrees of the package's target output that go to the real root filesystem instead of the package's `priv`, relative to `/`: `\"lib/firmware\"` for firmware a driver loads at probe time, since the kernel's loader searches only `/lib/firmware`. `\"usr/lib\"` puts shared libraries on the dynamic loader's default path, which is what a NIF linking them needs: the `LD_LIBRARY_PATH` that NBPR exports at boot never reaches a NIF's `dlopen`. **Routed files share the rootfs with every other package**, and two packages routing the same path collide with nothing to say so; the last one installed wins."
+                         "Subtrees of the package's target output that go to the real root filesystem instead of the package's `priv`, relative to `/`: `\"lib/firmware\"` for firmware a driver loads at probe time, since the kernel's loader searches only `/lib/firmware`. `\"usr/lib\"` puts shared libraries on the dynamic loader's default path, which is what a NIF linking them needs: the `LD_LIBRARY_PATH` that NBPR exports at boot never reaches a NIF's `dlopen`. **Routed files share the rootfs with every other package** and with the system. `mix nbpr.fetch` refuses a path that two packages route with different contents, or that the system's rootfs already has."
                      ],
                      upstream_version: [
                        type: :string,

@@ -63,8 +63,9 @@ firmware from `/lib/firmware` only, and a NIF resolves the libraries it
 links against the loader's default path, never the `LD_LIBRARY_PATH`
 NBPR sets after the BEAM has started. A package names such subtrees in
 `rootfs_paths:`, and they go to the firmware's rootfs overlay instead
-of its `priv/` — shared ground, where two packages routing the same
-file collide silently.
+of its `priv/`. That is shared ground: `mix nbpr.fetch` refuses a file
+that two packages route with different contents, or that the system
+already ships.
 
 ## The cache-key model
 
