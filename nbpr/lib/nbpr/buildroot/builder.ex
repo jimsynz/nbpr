@@ -27,14 +27,17 @@ defmodule NBPR.Buildroot.Builder do
 
   @doc """
   Builds the artefact for `pkg` against `inputs.system_app`/`system_version`,
-  with `inputs.build_opts` applied. Writes the tarball into `output_dir` and
+  with `inputs.build_opts` applied. `system` locates the system's source; see
+  `NBPR.Buildroot.SystemSource.ensure!/2`. Writes the tarball into `output_dir` and
   returns its absolute path.
 
   `inputs` is the standard `t:NBPR.Artifact.build_inputs/0` map (the same one
   used for cache-key/manifest computation in the fetch path).
   """
-  @spec build!(NBPR.Package.t(), NBPR.Artifact.build_inputs(), Path.t()) :: Path.t()
-  def build!(%NBPR.Package{} = pkg, %{} = inputs, output_dir) when is_binary(output_dir) do
+  @spec build!(NBPR.Package.t(), NBPR.Artifact.build_inputs(), SystemSource.system(), Path.t()) ::
+          Path.t()
+  def build!(%NBPR.Package{} = pkg, %{} = inputs, system, output_dir)
+      when is_binary(output_dir) do
     # Validate opt-in publishing before spending time on a source build.
     NBPR.Artifact.Registry.publish_site!()
     File.mkdir_p!(output_dir)
@@ -43,8 +46,7 @@ defmodule NBPR.Buildroot.Builder do
 
     br_source = ensure_br_source!()
 
-    system_source_path =
-      SystemSource.ensure!(inputs.system_app, inputs.system_version)
+    system_source_path = SystemSource.ensure!(system, inputs.system_version)
 
     ensure_libc_supported!(pkg, system_source_path, inputs.system_app)
 

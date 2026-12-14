@@ -48,8 +48,8 @@ defmodule Mix.Tasks.Nbpr.Fetch do
       Mix.raise("mix nbpr.fetch must run with a real MIX_TARGET; got :host")
     end
 
-    system_app = system_app!()
-    system_version = system_version!(system_app)
+    system = active_system!()
+    system_version = system_version!(system.app)
     packages = discover_packages()
 
     case packages do
@@ -59,12 +59,12 @@ defmodule Mix.Tasks.Nbpr.Fetch do
 
       packages ->
         Enum.each(packages, fn {app, module} ->
-          install_to_priv!(app, module, system_app, system_version)
+          install_to_priv!(app, module, system, system_version)
         end)
 
         Mix.shell().info(
           "[nbpr] installed #{length(packages)} package(s) into priv for " <>
-            "#{system_app} #{system_version}."
+            "#{system.app} #{system_version}."
         )
 
         check_shared_libraries(packages)
@@ -135,7 +135,7 @@ defmodule Mix.Tasks.Nbpr.Fetch do
     Path.join([Mix.Project.build_path(), "nerves", "rootfs_overlay"])
   end
 
-  defp system_app! do
+  defp active_system! do
     unless Code.ensure_loaded?(Nerves.Env) do
       Mix.raise("Nerves.Env is not loaded; ensure :nerves is a project dep")
     end
@@ -147,8 +147,8 @@ defmodule Mix.Tasks.Nbpr.Fetch do
             "ensure the right `nerves_system_*` dep is in mix.exs"
         )
 
-      %{app: app} ->
-        app
+      system ->
+        Map.take(system, [:app, :path, :dep])
     end
   end
 
@@ -170,21 +170,21 @@ defmodule Mix.Tasks.Nbpr.Fetch do
         do: {app, module}
   end
 
-  defp install_to_priv!(app, module, system_app, system_version) do
+  defp install_to_priv!(app, module, system, system_version) do
     pkg = module.__nbpr_package__()
     package_version = to_string(Application.spec(app, :vsn))
 
     inputs = %{
       package_name: Atom.to_string(app),
       package_version: package_version,
-      system_app: system_app,
+      system_app: system.app,
       system_version: system_version,
       build_opts: resolve_build_opts(pkg, app),
       upstream_version: pkg.upstream_version
     }
 
     unless Cache.valid?(inputs) do
-      tarball = fetch_or_build!(pkg, inputs)
+      tarball = fetch_or_build!(pkg, inputs, system)
       :ok = Cache.extract!(tarball, inputs)
     end
 
@@ -194,7 +194,7 @@ defmodule Mix.Tasks.Nbpr.Fetch do
     install_rootfs!(cache_dir)
   end
 
-  defp fetch_or_build!(pkg, inputs) do
+  defp fetch_or_build!(pkg, inputs, system) do
     Mix.shell().info("[nbpr] fetching #{inputs.package_name}-#{inputs.package_version}...")
 
     try do
@@ -206,7 +206,7 @@ defmodule Mix.Tasks.Nbpr.Fetch do
         Mix.shell().info("[nbpr] (fetch error: #{first_line(Exception.message(e))})")
 
         output_dir = Path.join(Mix.Project.build_path(), "nbpr")
-        Builder.build!(pkg, inputs, output_dir)
+        Builder.build!(pkg, inputs, system, output_dir)
     end
   end
 
