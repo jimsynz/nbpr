@@ -310,8 +310,9 @@ defmodule Mix.Tasks.Nbpr.Matrix do
   # A package declaring `unsupported_libc:` is left out of those targets
   # entirely — the artefact can't be built, so a matrix entry for it is a job
   # that exists only to go red. One declaring `targets:` builds only for the
-  # boards it names. A package whose module isn't loadable is kept: the matrix
-  # shouldn't quietly drop work because introspection failed.
+  # boards it names, and one declaring `redistribute: false` is never prebuilt.
+  # A package whose module isn't loadable is kept: the matrix shouldn't
+  # quietly drop work because introspection failed.
   defp supported?(package, target, libc) do
     module = Module.concat([module_for(package)])
 
@@ -325,7 +326,8 @@ defmodule Mix.Tasks.Nbpr.Matrix do
   @doc false
   @spec builds_for?(NBPR.Package.t(), atom(), NBPR.Package.libc()) :: boolean()
   def builds_for?(%NBPR.Package{} = pkg, target, libc) do
-    libc not in pkg.unsupported_libc and (pkg.targets == [] or target in pkg.targets)
+    pkg.redistribute and libc not in pkg.unsupported_libc and
+      (pkg.targets == [] or target in pkg.targets)
   end
 
   defp scope_to_changes(entries, root, packages, opts) do

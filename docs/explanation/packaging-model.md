@@ -54,6 +54,9 @@ If step 3 returns 404, fall through to source-build:
 4. The tarball goes into the package's `priv/`, same as the prebuilt
    path.
 
+A package declaring `redistribute: false` always takes this path,
+because its artefact holds files we may not publish.
+
 Both paths produce byte-identical output for the same inputs. That's
 deliberate — the cache key encodes everything that affects the
 artefact, so a prebuilt is by definition "what we'd have built".

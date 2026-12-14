@@ -380,6 +380,39 @@ defmodule NBPR.BrPackageTest do
     end
   end
 
+  describe "redistribute" do
+    test "defaults to true" do
+      assert TestDaemonless.__nbpr_package__().redistribute
+    end
+
+    test "can be turned off for a package that declares no prebuild options" do
+      pkg =
+        NBPR.BrPackage.build_metadata!(
+          [version: 1, br_package: "x", description: "d", redistribute: false],
+          Nope
+        )
+
+      refute pkg.redistribute
+    end
+
+    for {opt, value} <- [artifact_sites: [{:ghcr, "ghcr.io/x"}], targets: [:rpi5]] do
+      test "refuses #{opt} alongside redistribute: false" do
+        assert_raise ArgumentError, ~r/:#{unquote(opt)} has no effect/, fn ->
+          NBPR.BrPackage.build_metadata!(
+            [
+              {:version, 1},
+              {:br_package, "x"},
+              {:description, "d"},
+              {:redistribute, false},
+              {unquote(opt), unquote(Macro.escape(value))}
+            ],
+            Nope
+          )
+        end
+      end
+    end
+  end
+
   describe "upstream_version" do
     test "defaults to nil, because the Hex version normally is the upstream one" do
       assert TestDaemonless.__nbpr_package__().upstream_version == nil

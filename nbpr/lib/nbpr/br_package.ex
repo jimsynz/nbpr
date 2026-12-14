@@ -138,6 +138,12 @@ defmodule NBPR.BrPackage do
                        default: [],
                        doc:
                          "The Nerves targets the CI prebuild matrix builds this package for, e.g. `[:rpi5]`. Empty, the default, means every target in the workspace. For hardware-specific packages — a PCIe driver for one board's slot, an SoC accelerator — where an artefact for every other board is CI time spent on something nobody can use. It narrows prebuilding only: a consumer on another target still gets a source build."
+                     ],
+                     redistribute: [
+                       type: :boolean,
+                       default: true,
+                       doc:
+                         "Set to `false` when the built artefact holds files we may not redistribute, such as a vendor firmware blob whose licence only lets a purchaser ship it. The package is never prebuilt by CI and declares no `artifact_sites:`, so every consumer source-builds it and their own Buildroot downloads those files. A project registry (see `NBPR.Artifact.Registry`) still caches it: that copy is the consumer's, under their licence. Broader than Buildroot's `<PKG>_REDISTRIBUTE = NO`, which covers only the package's source and still lets the binaries ship."
                      ]
                    )
 
@@ -187,6 +193,7 @@ defmodule NBPR.BrPackage do
     validate_br_source!(validated)
     validate_rootfs_paths!(validated[:rootfs_paths])
     validate_runtime_env!(validated[:runtime_env])
+    validate_redistribute!(validated)
 
     {build_opts_clean, build_opt_extensions} =
       split_extensions(validated[:build_opts], [:br_flag])
@@ -211,7 +218,8 @@ defmodule NBPR.BrPackage do
       runtime_env: validated[:runtime_env],
       unsupported_libc: validated[:unsupported_libc],
       artifact_sites: validated[:artifact_sites],
-      targets: validated[:targets]
+      targets: validated[:targets],
+      redistribute: validated[:redistribute]
     }
   end
 
@@ -280,6 +288,18 @@ defmodule NBPR.BrPackage do
                 "with no `..`, like \"lib/firmware\"; got #{inspect(path)}"
       end
     end)
+  end
+
+  # Both options only mean something for a prebuilt artefact, which a package
+  # that can't be redistributed never has.
+  defp validate_redistribute!(validated) do
+    conflicting = Enum.find([:artifact_sites, :targets], &(validated[&1] != []))
+
+    if validated[:redistribute] == false and conflicting do
+      raise ArgumentError,
+            "NBPR.BrPackage: :#{conflicting} has no effect with `redistribute: false`, " <>
+              "since the package is never prebuilt; remove it"
+    end
   end
 
   defp validate_runtime_env!(runtime_env) do
