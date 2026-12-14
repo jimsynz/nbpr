@@ -140,6 +140,9 @@ defmodule NBPR.Inspector do
     "Runtime env:\n" <> Enum.map_join(env, "\n", fn {var, value} -> "  #{var}=#{value}" end)
   end
 
+  defp format_artifact_sites(%{redistribute: false}),
+    do: "Artifact sites: (none — not redistributable, so always source-built)"
+
   defp format_artifact_sites(%{artifact_sites: []}),
     do: "Artifact sites: (none — source-build only)"
 

@@ -35,7 +35,8 @@ defmodule NBPR.Package do
           runtime_env: [{String.t(), String.t()}],
           unsupported_libc: [libc()],
           artifact_sites: [artifact_site()],
-          targets: [atom()]
+          targets: [atom()],
+          redistribute: boolean()
         }
 
   @doc """
@@ -125,6 +126,7 @@ defmodule NBPR.Package do
     :artifact_sites,
     br_packages: [],
     rootfs_paths: [],
-    targets: []
+    targets: [],
+    redistribute: true
   ]
 end

@@ -222,6 +222,14 @@ defmodule Mix.Tasks.Nbpr.MatrixTest do
       refute Matrix.builds_for?(pkg, :rpi4, :gnu)
     end
 
+    test "a package that can't be redistributed is never prebuilt" do
+      refute Matrix.builds_for?(
+               %NBPR.Package{unsupported_libc: [], redistribute: false},
+               :rpi5,
+               :gnu
+             )
+    end
+
     test "an unsupported libc still rules a listed target out" do
       pkg = %NBPR.Package{unsupported_libc: [:musl], targets: [:x86_64]}
 

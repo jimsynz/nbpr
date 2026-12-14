@@ -103,6 +103,11 @@ defmodule NBPR.InspectorTest do
       output = Daemonless.__nbpr_package__() |> NBPR.Inspector.format()
       assert output =~ "Artifact sites: (none — source-build only)"
     end
+
+    test "says why a package that can't be redistributed is always source-built" do
+      output = %{Daemonless.__nbpr_package__() | redistribute: false} |> NBPR.Inspector.format()
+      assert output =~ "(none — not redistributable, so always source-built)"
+    end
   end
 
   describe "format/1 — artifact_sites" do

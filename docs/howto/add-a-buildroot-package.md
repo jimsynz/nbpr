@@ -401,6 +401,20 @@ PCIe driver for one board's slot, an accelerator only one SoC has. It
 narrows prebuilding and nothing else: a consumer on another target
 still gets a source build.
 
+### Packages we can't redistribute
+
+Some packages hold files whose licence doesn't let us ship them, such
+as vendor firmware that only a purchaser may redistribute. Set
+`redistribute: false`, and declare no `artifact_sites:` or `targets:`.
+CI never prebuilds the package, so nothing is published; every consumer
+source-builds it, and their own Buildroot downloads those files from the
+vendor. A project registry still caches what a consumer builds, since
+that copy is theirs.
+
+Buildroot's `<PKG>_REDISTRIBUTE = NO` is narrower: it stops
+`legal-info` saving the package's source, and the binaries still ship.
+Set both on a vendored package that needs them.
+
 ### What the build does differently
 
 Two things, and neither is yours to arrange:
