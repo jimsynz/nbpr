@@ -11,7 +11,8 @@ defmodule NBPR.Buildroot.Defconfig do
      applets (e.g. kmod's tools) aren't dropped as unmet dependencies.
   4. `BR2_PRIMARY_SITE` pointing at Buildroot's source archive — see below.
   5. One line per kconfig symbol gating a nested package — see below.
-  6. `BR2_PACKAGE_<UPPER_BR_NAME>=y` to enable the target package.
+  6. `BR2_PACKAGE_<UPPER_BR_NAME>=y` to enable the target package — one line
+     each for a vendored tree that lists several in `br_packages:`.
   7. One line per resolved `build_opt` whose schema declared a `:br_flag`
      extension, formatted as `<br_flag>=<value>` with BR-style boolean,
      string, and integer encoding. A `:br_flag` naming a list of symbols
@@ -116,7 +117,7 @@ defmodule NBPR.Buildroot.Defconfig do
         ~s(BR2_PRIMARY_SITE="#{@primary_site}")
       ] ++
         Enum.map(gating_symbols(br_tree, package), &"#{&1}=y") ++
-        ["BR2_PACKAGE_#{br_symbol(NBPR.Package.br_name(package))}=y"]
+        Enum.map(NBPR.Package.br_names(package), &"BR2_PACKAGE_#{br_symbol(&1)}=y")
 
     opt_lines = Enum.flat_map(build_opts, &render_build_opt(&1, package))
 

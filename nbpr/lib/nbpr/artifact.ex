@@ -29,7 +29,9 @@ defmodule NBPR.Artifact do
           required(:system_app) => atom(),
           required(:system_version) => String.t(),
           required(:build_opts) => keyword(),
-          optional(:upstream_version) => String.t() | nil
+          optional(:upstream_version) => String.t() | nil,
+          optional(:br_packages) => [String.t()],
+          optional(:rootfs_paths) => [String.t()]
         }
 
   @cache_key_length 16
@@ -45,6 +47,12 @@ defmodule NBPR.Artifact do
   by its arrival. A package that *has* decoupled the two needs it: its Hex
   version can move for an Elixir-only change, and Buildroot's version can
   move without the Hex one, and only this input tracks the second.
+
+  `:br_packages` and `:rootfs_paths` follow the same rule: each is omitted while
+  empty, which it is for every package that doesn't use it. They're recipe, not
+  version, but a recipe change can't always ship under a new Hex version (a
+  package mirroring upstream has no patch slot to spare), so the key has to
+  see them directly.
   """
   @spec cache_key(build_inputs()) :: String.t()
   def cache_key(%{} = inputs) do
@@ -118,13 +126,15 @@ defmodule NBPR.Artifact do
       "cache_key" => cache_key(inputs),
       "schema_version" => 1
     }
-    |> put_upstream_version(inputs)
+    |> put_present(inputs, :upstream_version)
+    |> put_present(inputs, :br_packages)
+    |> put_present(inputs, :rootfs_paths)
   end
 
-  defp put_upstream_version(manifest, inputs) do
-    case Map.get(inputs, :upstream_version) do
-      nil -> manifest
-      upstream -> Map.put(manifest, "upstream_version", upstream)
+  defp put_present(manifest, inputs, key) do
+    case Map.get(inputs, key) do
+      absent when absent in [nil, []] -> manifest
+      value -> Map.put(manifest, Atom.to_string(key), value)
     end
   end
 
@@ -140,7 +150,10 @@ defmodule NBPR.Artifact do
        Atom.to_string(inputs.system_app),
        inputs.system_version,
        canonical_build_opts(inputs.build_opts)
-     ] ++ upstream_version_segment(inputs))
+     ] ++
+       upstream_version_segment(inputs) ++
+       list_segment(inputs, :br_packages) ++
+       list_segment(inputs, :rootfs_paths))
     |> Enum.join("\x00")
   end
 
@@ -148,6 +161,15 @@ defmodule NBPR.Artifact do
     case Map.get(inputs, :upstream_version) do
       nil -> []
       upstream -> [upstream]
+    end
+  end
+
+  # Tagged, unlike `upstream_version`, so two lists can't encode alike.
+  # Order is kept: `br_packages` is build order.
+  defp list_segment(inputs, key) do
+    case Map.get(inputs, key) do
+      absent when absent in [nil, []] -> []
+      values -> ["#{key}=#{Enum.join(values, ",")}"]
     end
   end
 

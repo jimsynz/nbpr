@@ -209,4 +209,23 @@ defmodule Mix.Tasks.Nbpr.MatrixTest do
 
     "  @prebuild_systems %{\n" <> body <> "\n  }\n"
   end
+
+  describe "builds_for?/3" do
+    test "an unrestricted package builds for every target" do
+      assert Matrix.builds_for?(%NBPR.Package{unsupported_libc: []}, :rpi0, :gnu)
+    end
+
+    test "a package declaring targets builds only for those" do
+      pkg = %NBPR.Package{unsupported_libc: [], targets: [:rpi5]}
+
+      assert Matrix.builds_for?(pkg, :rpi5, :gnu)
+      refute Matrix.builds_for?(pkg, :rpi4, :gnu)
+    end
+
+    test "an unsupported libc still rules a listed target out" do
+      pkg = %NBPR.Package{unsupported_libc: [:musl], targets: [:x86_64]}
+
+      refute Matrix.builds_for?(pkg, :x86_64, :musl)
+    end
+  end
 end

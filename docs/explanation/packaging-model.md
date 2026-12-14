@@ -58,6 +58,15 @@ Both paths produce byte-identical output for the same inputs. That's
 deliberate — the cache key encodes everything that affects the
 artefact, so a prebuilt is by definition "what we'd have built".
 
+Not every file can live in `priv/`. The kernel loads a driver's
+firmware from `/lib/firmware` only, and a NIF resolves the libraries it
+links against the loader's default path, never the `LD_LIBRARY_PATH`
+NBPR sets after the BEAM has started. A package names such subtrees in
+`rootfs_paths:`, and they go to the firmware's rootfs overlay instead
+of its `priv/`. That is shared ground: `mix nbpr.fetch` refuses a file
+that two packages route with different contents, or that the system
+already ships.
+
 ## The cache-key model
 
 Published artefacts are immutable. Re-publishing the same key is
@@ -69,8 +78,8 @@ Inputs that go into the key:
 - Package name and version.
 - System app and system version (e.g. `nerves_system_rpi4@1.30.0`).
 - Resolved build options (after defaults applied).
-- `upstream_version:`, only when the package sets it, so a package that
-  doesn't keeps the key it had before the option existed.
+- `upstream_version:`, `br_packages:` and `rootfs_paths:`, each only when
+  the package sets it, so a package that doesn't keeps the key it had.
 
 Inputs that *don't* go into the key:
 

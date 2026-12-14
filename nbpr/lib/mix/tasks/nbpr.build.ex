@@ -87,7 +87,9 @@ defmodule Mix.Tasks.Nbpr.Build do
       system_app: system.app,
       system_version: system_version,
       build_opts: build_opts,
-      upstream_version: pkg.upstream_version
+      upstream_version: pkg.upstream_version,
+      br_packages: pkg.br_packages,
+      rootfs_paths: pkg.rootfs_paths
     }
 
     tarball =

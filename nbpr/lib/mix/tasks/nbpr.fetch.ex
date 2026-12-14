@@ -36,7 +36,7 @@ defmodule Mix.Tasks.Nbpr.Fetch do
   use Mix.Task
 
   alias NBPR.Artifact
-  alias NBPR.Artifact.{Cache, Fetcher, LibCheck}
+  alias NBPR.Artifact.{Cache, Fetcher, LibCheck, RootfsCheck}
   alias NBPR.Buildroot.Builder
   alias NBPR.Elf
 
@@ -52,14 +52,29 @@ defmodule Mix.Tasks.Nbpr.Fetch do
     system_version = system_version!(system.app)
     packages = discover_packages()
 
+    # **The overlay is rebuilt from scratch on every run**, including one with
+    # no packages left, so a file a package stopped routing to the rootfs (or
+    # a package dropped from deps) doesn't keep shipping. Nothing else is lost:
+    # `mix firmware`, which the `firmware` alias runs next, recreates the dir
+    # and rewrites its own `erlinit.config` into it.
+    File.rm_rf!(build_rootfs_overlay_dir())
+
     case packages do
       [] ->
         Mix.shell().info("[nbpr] no nbpr packages in deps; nothing to fetch.")
         :ok
 
       packages ->
-        Enum.each(packages, fn {app, module} ->
-          install_to_priv!(app, module, system, system_version)
+        resolved =
+          Enum.map(packages, fn {app, module} ->
+            {app, resolve!(app, module, system, system_version)}
+          end)
+
+        check_rootfs_collisions!(resolved, system.app)
+
+        Enum.each(resolved, fn {app, cache_dir} ->
+          install_target!(cache_dir, app)
+          install_rootfs!(cache_dir)
         end)
 
         Mix.shell().info(
@@ -76,7 +91,13 @@ defmodule Mix.Tasks.Nbpr.Fetch do
   # with the full list — so a missing `.so` surfaces at build time rather than
   # one boot at a time. Non-fatal: a gate can come once it's proven out.
   defp check_shared_libraries(packages) do
-    base_dirs = LibCheck.base_lib_dirs(apply(Nerves.Env, :system_path, []))
+    # A library a package routes to the rootfs (`rootfs_paths: ["usr/lib"]`)
+    # is in no priv/: it's in the overlay, on the loader's default path.
+    overlay = build_rootfs_overlay_dir()
+
+    base_dirs =
+      LibCheck.base_lib_dirs(apply(Nerves.Env, :system_path, [])) ++
+        Enum.filter([Path.join(overlay, "usr/lib"), Path.join(overlay, "lib")], &File.dir?/1)
 
     cond do
       not Elf.available?() ->
@@ -170,7 +191,10 @@ defmodule Mix.Tasks.Nbpr.Fetch do
         do: {app, module}
   end
 
-  defp install_to_priv!(app, module, system, system_version) do
+  # Fetches or builds the package's artefact into the cache and returns its
+  # extracted dir. Nothing is installed yet: every package is resolved before
+  # any of them is, so rootfs collisions are caught before the overlay changes.
+  defp resolve!(app, module, system, system_version) do
     pkg = module.__nbpr_package__()
     package_version = to_string(Application.spec(app, :vsn))
 
@@ -180,7 +204,9 @@ defmodule Mix.Tasks.Nbpr.Fetch do
       system_app: system.app,
       system_version: system_version,
       build_opts: resolve_build_opts(pkg, app),
-      upstream_version: pkg.upstream_version
+      upstream_version: pkg.upstream_version,
+      br_packages: pkg.br_packages,
+      rootfs_paths: pkg.rootfs_paths
     }
 
     unless Cache.valid?(inputs) do
@@ -188,11 +214,64 @@ defmodule Mix.Tasks.Nbpr.Fetch do
       :ok = Cache.extract!(tarball, inputs)
     end
 
-    cache_dir = Artifact.cache_dir(inputs)
-
-    install_target!(cache_dir, app)
-    install_rootfs!(cache_dir)
+    Artifact.cache_dir(inputs)
   end
+
+  defp check_rootfs_collisions!(resolved, system_app) do
+    routed =
+      for {app, cache_dir} <- resolved,
+          rootfs = Path.join(cache_dir, "rootfs"),
+          File.dir?(rootfs),
+          do: {app, rootfs}
+
+    if routed != [] do
+      case RootfsCheck.collisions(routed, system_rootfs_files()) do
+        [] -> :ok
+        collisions -> raise_rootfs_collisions!(collisions, system_app)
+      end
+    end
+  end
+
+  defp system_rootfs_files do
+    squashfs =
+      case apply(Nerves.Env, :system_path, []) do
+        nil -> nil
+        system_path -> Path.join([system_path, "images", "rootfs.squashfs"])
+      end
+
+    case RootfsCheck.system_files(squashfs) do
+      {:ok, files} ->
+        files
+
+      {:error, reason} ->
+        Mix.shell().info(
+          "[nbpr] #{reason}; not checking rootfs-routed files against the system's rootfs"
+        )
+
+        MapSet.new()
+    end
+  end
+
+  defp raise_rootfs_collisions!(collisions, system_app) do
+    details =
+      Enum.map_join(collisions, "\n", fn {path, owners} ->
+        names = Enum.map(owners, &owner_name(&1, system_app))
+        "  /#{path}: #{Enum.join(names, ", ")}"
+      end)
+
+    Mix.raise("""
+    nbpr packages route files to the rootfs that something else already ships:
+
+    #{details}
+
+    Only one copy of each can be in the firmware. Drop one of the clashing
+    packages from your deps; a package that clashes with the system needs
+    fixing by its maintainer.
+    """)
+  end
+
+  defp owner_name(:system, system_app), do: "#{system_app}'s own rootfs"
+  defp owner_name(app, _system_app), do: Atom.to_string(app)
 
   defp fetch_or_build!(pkg, inputs, system) do
     Mix.shell().info("[nbpr] fetching #{inputs.package_name}-#{inputs.package_version}...")
