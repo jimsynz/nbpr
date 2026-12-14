@@ -162,9 +162,13 @@ defmodule NBPR.Buildroot.Backend.Container do
     make O=#{shell_quote(build_path)} #{shell_quote("#{br_package}-dirclean")}
     make O=#{shell_quote(build_path)} #{shell_quote(br_package)}
 
-    # Collect upstream licence files (best-effort — packages without
-    # `FOO_LICENSE_FILES` declared get no output here).
-    make O=#{shell_quote(build_path)} #{shell_quote("#{br_package}-legal-info")} || true
+    # A licence file that is missing or fails its hash stops the build, so no
+    # artefact ships without its licence texts. A package that declares no
+    # `FOO_LICENSE_FILES` only gets a Buildroot warning, which Buildroot
+    # appends to `legal-info/.warnings` without creating the directory when
+    # the package is `FOO_REDISTRIBUTE = NO` or locally sourced.
+    mkdir -p #{shell_quote(build_path)}/legal-info
+    make O=#{shell_quote(build_path)} #{shell_quote("#{br_package}-legal-info")}
 
     # Use BR's files-list to copy only THIS package's contribution out of the
     # merged per-package sysroot — without this, we'd ship the BR target

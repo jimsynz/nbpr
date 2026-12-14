@@ -45,14 +45,18 @@ defmodule NBPR.Buildroot.Backend.BuildDirTest do
 
     File.write!(make, """
     #!/bin/sh
-    # Stub Buildroot: every target succeeds; printvars answers for hailort.
+    # Stub Buildroot: every target succeeds unless the output dir holds a
+    # `.fail-<target>` marker; printvars answers for hailort. `<pkg>-legal-info`
+    # fails without `legal-info/`, as Buildroot's `.warnings` redirect does.
     out=
     for arg in "$@"; do
+      [ -e "$out/.fail-$arg" ] && { echo "make: *** [$arg] Error 1" >&2; exit 2; }
       case "$arg" in
         O=*) out="${arg#O=}" ;;
         printvars)
           printf 'HAILORT_BASENAME_RAW=hailort-5.3.0\\nHAILORT_DIR=%s/build/hailort-5.3.0\\n' "$out"
           exit 0 ;;
+        *) if [ -e "$out/.fail-$arg" ]; then echo "make: *** [$arg] Error 1" >&2; exit 2; fi ;;
       esac
     done
     exit 0
@@ -72,16 +76,7 @@ defmodule NBPR.Buildroot.Backend.BuildDirTest do
   end
 
   test "Shell harvests the build dir Buildroot names", %{out: out, br: br} do
-    spec = %{
-      br_source: br,
-      output_dir: out,
-      defconfig_text: "",
-      br_package: "hailort",
-      env: [],
-      extra_mounts: []
-    }
-
-    extract = capture_io(fn -> send(self(), {:extract, Shell.build!(spec)}) end)
+    extract = capture_io(fn -> send(self(), {:extract, Shell.build!(shell_spec(out, br))}) end)
     assert_received {:extract, extract_dir}, extract
 
     assert_harvested(Path.join(extract_dir, "per-package/hailort"))
@@ -97,6 +92,66 @@ defmodule NBPR.Buildroot.Backend.BuildDirTest do
 
     assert status == 0, output
     assert_harvested(Path.join(extract_dir, "per-package/hailort"))
+  end
+
+  describe "an output dir with no `legal-info/` yet" do
+    setup %{out: out} do
+      File.rm_rf!(Path.join(out, "legal-info"))
+      :ok
+    end
+
+    test "still builds with Shell", %{out: out, br: br} do
+      capture_io(fn -> Shell.build!(shell_spec(out, br)) end)
+      assert File.dir?(Path.join(out, "legal-info"))
+    end
+
+    test "still builds with the container script", %{out: out, br: br} do
+      extract_dir = out <> ".extract"
+      defconfig = Path.join(extract_dir, "_nbpr_defconfig.in")
+      write!(defconfig, "")
+
+      script = Container.build_script(out, defconfig, br, "hailort", extract_dir, false)
+      {output, status} = System.cmd("bash", ["-c", script], stderr_to_stdout: true)
+
+      assert status == 0, output
+    end
+  end
+
+  describe "a failing `<pkg>-legal-info`" do
+    setup %{out: out} do
+      File.write!(Path.join(out, ".fail-hailort-legal-info"), "")
+    end
+
+    test "fails the Shell build", %{out: out, br: br} do
+      capture_io(fn ->
+        assert_raise RuntimeError, ~r/hailort-legal-info/, fn ->
+          Shell.build!(shell_spec(out, br))
+        end
+      end)
+    end
+
+    test "fails the container script", %{out: out, br: br} do
+      extract_dir = out <> ".extract"
+      defconfig = Path.join(extract_dir, "_nbpr_defconfig.in")
+      write!(defconfig, "")
+
+      script = Container.build_script(out, defconfig, br, "hailort", extract_dir, false)
+      {output, status} = System.cmd("bash", ["-c", script], stderr_to_stdout: true)
+
+      assert status != 0, output
+      refute File.exists?(Path.join(extract_dir, "per-package/hailort"))
+    end
+  end
+
+  defp shell_spec(out, br) do
+    %{
+      br_source: br,
+      output_dir: out,
+      defconfig_text: "",
+      br_package: "hailort",
+      env: [],
+      extra_mounts: []
+    }
   end
 
   defp assert_harvested(pp) do

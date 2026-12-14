@@ -36,13 +36,9 @@ defmodule NBPR.Buildroot.Backend.Shell do
     run_make!(spec.br_source, output_dir, spec.env, ["#{spec.br_package}-dirclean"])
     run_make!(spec.br_source, output_dir, spec.env, [spec.br_package])
 
-    # Best-effort: packages without `FOO_LICENSE_FILES` declared get no output.
-    _ =
-      try do
-        run_make!(spec.br_source, output_dir, spec.env, ["#{spec.br_package}-legal-info"])
-      rescue
-        _ -> :ok
-      end
+    # See the matching step in NBPR.Buildroot.Backend.Container.build_script/6.
+    File.mkdir_p!(Path.join(output_dir, "legal-info"))
+    run_make!(spec.br_source, output_dir, spec.env, ["#{spec.br_package}-legal-info"])
 
     extract_dir = output_dir <> ".extract"
     File.rm_rf!(extract_dir)
