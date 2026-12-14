@@ -7,7 +7,7 @@ defmodule Mix.Tasks.Nbpr.Build do
 
       mix nbpr.build NBPR.Jq [-o /output/dir]
 
-  Thin CLI wrapper around `NBPR.Buildroot.Builder.build!/3` — `mix nbpr.fetch`
+  Thin CLI wrapper around `NBPR.Buildroot.Builder.build!/4` — `mix nbpr.fetch`
   uses the same orchestrator as a fallback when no prebuilt artefact is
   published for the active (system, system_version, build_opts) tuple.
 
@@ -77,14 +77,14 @@ defmodule Mix.Tasks.Nbpr.Build do
 
     pkg = module.__nbpr_package__()
     package_app = String.to_atom("nbpr_#{pkg.name}")
-    {system_app, system_version} = active_system!()
+    {system, system_version} = active_system!()
     output_dir = output_dir!(opts)
     build_opts = resolve_build_opts(pkg, package_app, opts)
 
     inputs = %{
       package_name: Atom.to_string(package_app),
       package_version: package_version!(package_app),
-      system_app: system_app,
+      system_app: system.app,
       system_version: system_version,
       build_opts: build_opts,
       upstream_version: pkg.upstream_version
@@ -93,7 +93,7 @@ defmodule Mix.Tasks.Nbpr.Build do
     tarball =
       case maybe_reuse_cached(pkg, inputs, output_dir, opts[:force]) do
         {:ok, path} -> path
-        :miss -> Builder.build!(pkg, inputs, output_dir)
+        :miss -> Builder.build!(pkg, inputs, system, output_dir)
       end
 
     :ok = Cache.extract!(tarball, inputs)
@@ -200,14 +200,14 @@ defmodule Mix.Tasks.Nbpr.Build do
       nil ->
         Mix.raise("no Nerves system found for target #{inspect(Mix.target())}")
 
-      %{app: app} ->
+      %{app: app} = system ->
         version =
           case Application.spec(app, :vsn) do
             nil -> Mix.raise("could not read version of #{inspect(app)}")
             vsn -> to_string(vsn)
           end
 
-        {app, version}
+        {Map.take(system, [:app, :path, :dep]), version}
     end
   end
 
