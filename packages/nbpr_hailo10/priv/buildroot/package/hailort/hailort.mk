@@ -13,8 +13,26 @@
 
 HAILORT_VERSION = 5.3.0
 HAILORT_SITE = $(call github,hailo-ai,hailort,v$(HAILORT_VERSION))
-HAILORT_LICENSE = MIT
-HAILORT_LICENSE_FILES = hailort/LICENSE hailort/LICENSE-3RD-PARTY.md
+# HailoRT's CMake fetches the third-party code it compiles in (see
+# LICENSE-3RD-PARTY.md) into hailort/external/<dep>-src at configure time, so
+# these licence files only exist once the package has been configured. NBPR
+# always builds before it collects legal-info.
+HAILORT_LICENSE = MIT, BSD-3-Clause (protobuf, CLI11), BSD-2-Clause (xxHash, readerwriterqueue), MPL-2.0 (Eigen), MIT (nlohmann_json, DotWriter), MIT (minja), CC0-1.0 (tl-expected)
+HAILORT_LICENSE_FILES = hailort/LICENSE hailort/LICENSE-3RD-PARTY.md \
+	hailort/external/protobuf-src/LICENSE \
+	hailort/external/cli11-src/LICENSE \
+	hailort/external/json-src/LICENSE.MIT \
+	hailort/external/dotwriter-src/LICENSE \
+	hailort/external/readerwriterqueue-src/LICENSE.md \
+	hailort/external/xxhash-src/LICENSE \
+	hailort/external/eigen-src/COPYING.MPL2 \
+	hailort/external/eigen-src/COPYING.README \
+	hailort/external/eigen-src/COPYING.BSD \
+	hailort/external/eigen-src/COPYING.LGPL \
+	hailort/external/eigen-src/COPYING.MINPACK \
+	hailort/external/eigen-src/COPYING.APACHE \
+	hailort/external/minja-src/LICENSE \
+	hailort/external/tl-expected-src/COPYING
 HAILORT_SUPPORTS_IN_SOURCE_BUILD = NO
 HAILORT_INSTALL_STAGING = YES
 

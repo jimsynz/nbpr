@@ -19,6 +19,18 @@ HAILORT_FIRMWARE_SITE = https://hailo-hailort.s3.eu-west-2.amazonaws.com/Hailo10
 HAILORT_FIRMWARE_SOURCE = hailo10h_fw.tar.gz
 HAILORT_FIRMWARE_LICENSE = Proprietary
 HAILORT_FIRMWARE_REDISTRIBUTE = NO
+# Hailo's firmware EULA lives in the hailort repo, not in the firmware
+# download, and the firmware may only be distributed with it. Pinned to the
+# commit of hailort's v$(HAILORT_FIRMWARE_VERSION) tag. It goes under legal/
+# because INSTALL_TARGET_CMDS ships every top-level file.
+HAILORT_FIRMWARE_EULA_COMMIT = d503417f2a0db186a838390fb08690c4ea0f415e
+HAILORT_FIRMWARE_EXTRA_DOWNLOADS = https://raw.githubusercontent.com/hailo-ai/hailort/$(HAILORT_FIRMWARE_EULA_COMMIT)/hailort/hailo_firmware_eula
+HAILORT_FIRMWARE_LICENSE_FILES = legal/hailo_firmware_eula
+
+define HAILORT_FIRMWARE_COPY_EULA
+	$(INSTALL) -D -m 0644 $(HAILORT_FIRMWARE_DL_DIR)/hailo_firmware_eula $(@D)/legal/hailo_firmware_eula
+endef
+HAILORT_FIRMWARE_POST_EXTRACT_HOOKS += HAILORT_FIRMWARE_COPY_EULA
 
 HAILORT_FIRMWARE_FW_DIR = $(TARGET_DIR)/lib/firmware/hailo/hailo10h
 

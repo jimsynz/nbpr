@@ -28,8 +28,11 @@ which adds `:nbpr` and the `firmware: ["nbpr.fetch", "firmware"]` alias):
 
 The driver loads automatically at boot.
 
-Prebuilt for `nerves_system_rpi5` and `nerves_system_rpi4`. A Pi 4-family board
-with a PCIe slot (a CM4 carrier, say) runs it too, more slowly than a Pi 5.
+It runs on a Pi 5 (`nerves_system_rpi5`), and more slowly on a Pi 4-family
+board with a PCIe slot (`nerves_system_rpi4` on a CM4 carrier, say). It's
+never prebuilt (see [Licensing](#licensing)), so your project source-builds
+it; the first build compiles the system's kernel for the driver and takes a
+while.
 
 ### NIFs
 
@@ -67,10 +70,22 @@ mix firmware
 ```
 
 `nbpr_hailo8` and `nbpr_hailo10` must not ship in the same image: they route
-helper libraries with identical sonames to `/usr/lib`, where the last overlay
-write silently wins. Build one firmware image per chip.
+helper libraries with identical sonames to `/usr/lib`, so `mix nbpr.fetch`
+refuses to install both. Build one firmware image per chip.
 
 ## Licensing
 
-`libhailort` is MIT; the `hailo1x_pci` driver is GPL-2.0. The Hailo-10H firmware
-is proprietary and fetched from Hailo at build time, not redistributed here.
+`libhailort` and `hailortcli` are MIT, with BSD, MIT, MPL-2.0 (Eigen) and CC0
+third-party code compiled in; the `hailo1x_pci` driver is GPL-2.0. Their licence
+texts are in the built artefact's `legal-info/`.
+
+The Hailo-10H firmware bundle is proprietary. Hailo's firmware EULA only lets a
+purchaser of Hailo hardware redistribute it, with the EULA attached, so this
+package is never prebuilt or published. Your Buildroot downloads the bundle and
+the EULA from Hailo when it builds the package, and the EULA lands in
+`legal-info/` with the rest.
+
+The bundle also contains GPL software that runs on the accelerator: U-Boot SPL,
+a Linux kernel and a root filesystem with busybox and bash. Hailo ships no
+source or written offer with it. Check your obligations before shipping it in a
+product.

@@ -15,8 +15,11 @@ defmodule Nbpr.Hailo8.MixProject do
       deps: deps(),
       description: "HailoRT runtime, PCIe driver and firmware for Hailo-8/8L AI accelerators",
       package: [
-        # The artefact carries libhailort (MIT), the hailo_pci driver (GPL-2.0) and Hailo's proprietary firmware blob, which Buildroot downloads at build time; none of the three is in the Hex package.
-        licenses: ["MIT", "GPL-2.0-only"],
+        # What the source-built artefact carries: libhailort and hailortcli (MIT,
+        # with BSD, MIT and MPL-2.0 third-party code compiled in), the
+        # hailo_pci driver (GPL-2.0) and Hailo's firmware under its own EULA.
+        # None of it is in the Hex package, and the package is never prebuilt.
+        licenses: ["MIT", "GPL-2.0-only", "BSD-3-Clause", "BSD-2-Clause", "MPL-2.0"],
         links: %{
           "GitHub" => "https://github.com/jimsynz/nbpr",
           "HailoRT" => "https://github.com/hailo-ai/hailort",
@@ -37,7 +40,7 @@ defmodule Nbpr.Hailo8.MixProject do
 
   defp deps do
     [
-      # **`br_packages:`, `rootfs_paths:` and `targets:` are `:nbpr` 0.8.0's.**
+      # **`br_packages:`, `rootfs_paths:` and `redistribute:` are `:nbpr` 0.8.0's.**
       # An older `:nbpr` refuses them as unknown options.
       nbpr_dep(:nbpr, "~> 0.8"),
       # The `insmod`/`modinfo` that NBPR.Runtime.load_kernel_module!/2 loads

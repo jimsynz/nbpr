@@ -20,10 +20,8 @@ the Hailo-10H counterpart is validated end-to-end.
 | headers + `libhailort.so` dev symlink | `_build/<target>_<env>/nbpr/staging/nbpr_hailo8` | NIF cross-compilation; build host only |
 
 The PCIe driver is an out-of-tree kernel module built against the active Nerves
-system's kernel, so the prebuilt artefact is specific to a
-`(system, version)` pair. On a system/version with no prebuilt, NBPR
-source-builds it (this compiles the kernel as a Buildroot dependency — slow the
-first time, then cached).
+system's kernel. NBPR source-builds the package, which compiles the kernel as a
+Buildroot dependency: slow the first time, then cached.
 
 ## Usage
 
@@ -37,8 +35,11 @@ which adds `:nbpr` and the `firmware: ["nbpr.fetch", "firmware"]` alias):
 
 The driver loads automatically at boot.
 
-Prebuilt for `nerves_system_rpi5` and `nerves_system_rpi4`. A Pi 4-family board
-with a PCIe slot (a CM4 carrier, say) runs it too, more slowly than a Pi 5.
+It runs on a Pi 5 (`nerves_system_rpi5`), and more slowly on a Pi 4-family
+board with a PCIe slot (`nerves_system_rpi4` on a CM4 carrier, say). It's
+never prebuilt (see [Licensing](#licensing)), so your project source-builds
+it; the first build compiles the system's kernel for the driver and takes a
+while.
 
 ### NIFs
 
@@ -76,11 +77,17 @@ mix firmware
 ```
 
 `nbpr_hailo8` and `nbpr_hailo10` must not ship in the same image: they route
-helper libraries with identical sonames to `/usr/lib`, where the last overlay
-write silently wins. Build one firmware image per chip.
+helper libraries with identical sonames to `/usr/lib`, so `mix nbpr.fetch`
+refuses to install both. Build one firmware image per chip.
 
 ## Licensing
 
-`libhailort` is MIT; the `hailo_pci` driver is GPL-2.0. The Hailo-8 firmware is
-proprietary and is fetched from Hailo's distribution at build time — it is not
-redistributed in this Hex package.
+`libhailort` and `hailortcli` are MIT, with BSD, MIT and MPL-2.0 (Eigen)
+third-party code compiled in; the `hailo_pci` driver is GPL-2.0. Their licence
+texts are in the built artefact's `legal-info/`.
+
+The Hailo-8 firmware is proprietary. Hailo's firmware EULA only lets a
+purchaser of Hailo hardware redistribute it, with the EULA attached, so this
+package is never prebuilt or published. Your Buildroot downloads the firmware
+and the EULA from Hailo when it builds the package, and the EULA lands in
+`legal-info/` with the rest.

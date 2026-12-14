@@ -34,8 +34,8 @@ defmodule NBPR.Hailo8 do
   >
   > `:nbpr_hailo8` and `:nbpr_hailo10` must not be installed in the same
   > firmware: both route helper libraries with identical sonames
-  > (`libprotobuf-lite.so.32`, `libspdlog`) to `/usr/lib`, where the last
-  > overlay write silently wins. Build one image per chip.
+  > (`libprotobuf-lite.so.32`, `libspdlog`) to `/usr/lib`, so `mix nbpr.fetch`
+  > refuses to install both. Build one image per chip.
 
   ## Usage
 
@@ -46,9 +46,13 @@ defmodule NBPR.Hailo8 do
 
   The driver loads at boot.
 
-  Prebuilt for `nerves_system_rpi5` and `nerves_system_rpi4`. A Pi 4-family
-  board with a PCIe slot (a CM4 carrier, say) runs it too, more slowly than
-  a Pi 5.
+  It's never prebuilt: Hailo's firmware EULA only lets a purchaser of Hailo
+  hardware redistribute the firmware. Your project source-builds the package,
+  and its Buildroot downloads the firmware and the EULA from Hailo. The first
+  build compiles the system's kernel for the driver, so it takes a while.
+
+  Runs on a Pi 5 (`nerves_system_rpi5`), and more slowly on a Pi 4-family
+  board with a PCIe slot (`nerves_system_rpi4` on a CM4 carrier, say).
 
   ## NIFs
 
@@ -96,6 +100,8 @@ defmodule NBPR.Hailo8 do
     # resolves them with no loader tricks. This is why only one hailo package
     # can ship per firmware image (see moduledoc).
     rootfs_paths: ["lib/firmware", "usr/lib"],
-    targets: [:rpi4, :rpi5],
-    artifact_sites: [{:ghcr, "ghcr.io/jimsynz/nbpr"}]
+    # Hailo's firmware EULA only lets a purchaser of Hailo hardware
+    # redistribute the firmware, so nothing prebuilt is published; each
+    # consumer's own Buildroot downloads it from Hailo.
+    redistribute: false
 end

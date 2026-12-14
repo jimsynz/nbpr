@@ -19,8 +19,8 @@ defmodule NBPR.Hailo8Test do
 
     assert pkg.kernel_modules == ["hailo_pci"]
     assert pkg.rootfs_paths == ["lib/firmware", "usr/lib"]
-    assert pkg.targets == [:rpi4, :rpi5]
-    assert pkg.artifact_sites == [{:ghcr, "ghcr.io/jimsynz/nbpr"}]
+    refute pkg.redistribute
+    assert pkg.artifact_sites == []
   end
 
   test "generates an Application that declares the hailo_pci module" do
