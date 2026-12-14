@@ -1,7 +1,7 @@
 defmodule Nbpr.Kmod.MixProject do
   use Mix.Project
 
-  @version "34.2"
+  @version "34.3"
 
   def project do
     [

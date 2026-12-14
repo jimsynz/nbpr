@@ -1,7 +1,7 @@
 defmodule Nbpr.Chrony.MixProject do
   use Mix.Project
 
-  @version "4.8"
+  @version "4.9"
 
   def project do
     [

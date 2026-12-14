@@ -1,7 +1,7 @@
 defmodule Nbpr.Tailscale.MixProject do
   use Mix.Project
 
-  @version "1.78.1"
+  @version "1.104.2"
 
   def project do
     [
