@@ -205,7 +205,9 @@ defmodule NBPR.Buildroot.Backend.Shell do
   # `NBPR.Buildroot.Build.dir_vars/1` for why this isn't a glob.
   defp package_dirs!(spec) do
     {dir_var, basename_var} = Build.dir_vars(spec.br_package)
-    args = Build.printvars_args(spec.output_dir, spec.br_package)
+
+    args =
+      Build.make_args(spec.output_dir, ["-s", "printvars", "VARS=#{dir_var} #{basename_var}"])
 
     vars =
       case System.cmd("make", args, cd: spec.br_source, env: spec.env ++ @scrubbed_env) do

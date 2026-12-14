@@ -85,20 +85,13 @@ defmodule NBPR.Buildroot.Build do
   **Backends ask Buildroot for these with `make printvars` rather than glob for
   them.** `build/<pkg>-*` also matches every package whose name extends this
   one's (`docker-cli-*` takes in `docker-cli-buildx-<version>`), and the stable
-  output dir is shared by every nbpr package built for a system, so it can hold
-  two versions of the same Buildroot package.
+  output dir is shared by every nbpr package built for a system release, so it
+  can hold two versions of the same Buildroot package.
   """
   @spec dir_vars(String.t()) :: {dir :: String.t(), basename :: String.t()}
   def dir_vars(br_package) when is_binary(br_package) do
     symbol = Defconfig.br_symbol(br_package)
     {"#{symbol}_DIR", "#{symbol}_BASENAME_RAW"}
-  end
-
-  @doc false
-  @spec printvars_args(Path.t(), String.t()) :: [String.t()]
-  def printvars_args(output_dir, br_package) do
-    {dir_var, basename_var} = dir_vars(br_package)
-    make_args(output_dir, ["-s", "printvars", "VARS=#{dir_var} #{basename_var}"])
   end
 
   @doc """

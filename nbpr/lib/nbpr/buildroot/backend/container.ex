@@ -178,12 +178,8 @@ defmodule NBPR.Buildroot.Backend.Container do
     rm -rf #{shell_quote(pp_dst)}
     mkdir -p #{shell_quote(pp_dst)}/target #{shell_quote(pp_dst)}/staging
 
-    # Ask Buildroot where it built the package rather than globbing for it:
-    # `build/<pkg>-*` also matches any package whose name extends this one's
-    # (`docker-cli-*` takes in `docker-cli-buildx-<version>`), and this volume
-    # is shared by every nbpr package built for the system, so it can hold two
-    # versions of the same Buildroot package. `<PKG>_DIR` is the exact build
-    # dir; `<PKG>_BASENAME_RAW` names the licence dir under legal-info/.
+    # Ask Buildroot where it built the package; see
+    # `NBPR.Buildroot.Build.dir_vars/1` for why this isn't a glob.
     BR_VARS=$(make -s O=#{shell_quote(build_path)} printvars #{shell_quote("VARS=#{dir_var} #{basename_var}")})
     BUILD_DIR=$(printf '%s\\n' "$BR_VARS" | sed -n 's/^#{dir_var}=//p')
     BASENAME_RAW=$(printf '%s\\n' "$BR_VARS" | sed -n 's/^#{basename_var}=//p')

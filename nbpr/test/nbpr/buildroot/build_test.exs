@@ -29,17 +29,6 @@ defmodule NBPR.Buildroot.BuildTest do
     end
   end
 
-  describe "printvars_args/2" do
-    test "asks for both variables in one silent printvars call" do
-      assert Build.printvars_args("/tmp/out", "docker-cli") == [
-               "O=/tmp/out",
-               "-s",
-               "printvars",
-               "VARS=DOCKER_CLI_DIR DOCKER_CLI_BASENAME_RAW"
-             ]
-    end
-  end
-
   describe "parse_printvars/1" do
     test "maps NAME=value lines, keeping any `=` inside a value" do
       output = """

@@ -1,10 +1,8 @@
 defmodule NBPR.Buildroot.Backend.BuildDirTest do
-  # Both backends find a package's build dir by asking Buildroot
-  # (`make printvars`) rather than globbing `build/<pkg>-*`. The fixture is the
-  # case the glob got wrong: a stable output dir holding a stale
-  # `hailort-4.24.0` left by another nbpr package next to the just-built
-  # `hailort-5.3.0`, plus `hailort-drivers-*`, which `hailort-*` also matches.
-  # A stub `make` on PATH answers `printvars` the way Buildroot would.
+  # See `NBPR.Buildroot.Build.dir_vars/1` for why backends ask Buildroot
+  # rather than glob. The fixture holds a stale `hailort-4.24.0` and
+  # `hailort-drivers-*` next to `hailort-5.3.0`; a stub `make` on PATH answers
+  # `printvars` the way Buildroot would.
   use ExUnit.Case, async: false
 
   import ExUnit.CaptureIO
