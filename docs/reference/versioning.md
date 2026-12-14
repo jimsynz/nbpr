@@ -70,10 +70,10 @@ for a rebuild.
 
 This blocks less than it first appears. An artefact tarball is addressed
 by a cache key over the package version, system, system version and build
-options, and carries no Elixir — so **artefact-only changes need no Hex
-release**: rebuild, re-push under the same key. Only a change to a
-package's *Elixir* source (metadata, daemons, `kernel_modules`) needs a
-version to move.
+options (plus `upstream_version:` when a package declares it), and carries
+no Elixir — so **artefact-only changes need no Hex release**: rebuild,
+re-push under the same key. Only a change to a package's *Elixir* source
+(metadata, daemons, `kernel_modules`) needs a version to move.
 
 The way out, when it's needed, is to decouple the Hex version from
 upstream entirely and keep the upstream version in package metadata. Not
