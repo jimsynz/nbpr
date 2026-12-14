@@ -606,7 +606,7 @@ defmodule Mix.Tasks.Nbpr.New do
   end
 
   defp deps_list_body(resolved_deps) do
-    base = [~s|nbpr_dep(:nbpr, "~> 0.7")|]
+    base = [~s|nbpr_dep(:nbpr, "~> 0.8")|]
 
     sibling_lines =
       Enum.map(resolved_deps, fn {nbpr_name, requirement} ->

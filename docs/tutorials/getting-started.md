@@ -35,7 +35,7 @@ dependencies. We'll layer NBPR on top.
 
 This does two things in one shot:
 
-- Adds `{:nbpr, "~> 0.7"}` to your project's `deps/0`.
+- Adds `{:nbpr, "~> 0.8"}` to your project's `deps/0`.
 - Adds `firmware: ["nbpr.fetch", "firmware"]` to your project's
   `aliases/0`, so `mix firmware` runs `mix nbpr.fetch` first to pull
   prebuilt binaries from GHCR.
@@ -50,7 +50,7 @@ Open `mix.exs` and add `:nbpr_jq` to your deps:
 defp deps do
   [
     {:nerves, "~> 1.10", runtime: false},
-    {:nbpr, "~> 0.7"},
+    {:nbpr, "~> 0.8"},
     {:nbpr_jq, "~> 1.8"},
     # ... whatever else mix nerves.new generated
   ]
