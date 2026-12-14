@@ -177,13 +177,22 @@ specs. The alternative — a quietly-broken firmware where one of the
 two packages didn't actually get built with the option it asked for
 — is a worse failure mode.
 
-## Licence aggregation
+## Licence texts
 
-Buildroot tracks every package's licence files. NBPR preserves
-that — every artefact tarball ships its own `legal-info/` slice, and
-the firmware build concatenates them. This was designed in from day
-one rather than retrofitted, because adding licence aggregation later
-would have meant breaking artefact compat.
+Buildroot tracks every package's licence files, and the build runs
+`make <pkg>-legal-info` to collect them. A licence file that is missing
+or fails its hash stops the build, so no artefact is published without
+its licence texts. A package that declares no `<PKG>_LICENSE_FILES`
+only gets a Buildroot warning, and its artefact carries no licence
+texts.
+
+For every Buildroot package it builds, an artefact carries that
+package's licence texts joined into one `legal-info/<br_package>.txt`.
+That is all it carries: no source tarballs and no `manifest.csv` row. Nothing on the consumer side reads
+`legal-info/` yet either — `mix nbpr.fetch` installs `target/` and
+`rootfs/` only, and `mix firmware` doesn't gather licences into the
+firmware. Meeting a licence's terms for the firmware you ship (a GPL
+package's source, for example) is still on you.
 
 ## Schema versioning
 
