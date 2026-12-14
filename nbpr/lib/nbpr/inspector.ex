@@ -151,6 +151,7 @@ defmodule NBPR.Inspector do
       Enum.map_join(sites, "\n", fn
         {:github_releases, owner_repo} -> "  github_releases: #{owner_repo}"
         {:ghcr, prefix} -> "  ghcr:            #{prefix}"
+        {:oci, prefix} -> "  oci:             #{prefix}"
       end)
   end
 end

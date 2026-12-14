@@ -69,7 +69,7 @@ defmodule Mix.Tasks.Nbpr.Catalogue do
     ```elixir
     defp deps do
       [
-        {:nbpr, "~> 0.7"},
+        {:nbpr, "~> 0.8"},
         {:nbpr_jq, "~> 1.8"}
       ]
     end

@@ -18,7 +18,7 @@ defmodule NBPR.Pack do
   - `rootfs/` → installed into Nerves' `build_rootfs_overlay` so the files
     end up at standard rootfs paths in the firmware (kernel modules,
     daemons that hardcode `/etc/foo.conf`, etc.)
-  - `legal-info/` → licence aggregation
+  - `legal-info/` → the package's licence texts (not installed anywhere)
 
   Pure I/O on the local filesystem; no network, no Buildroot. Source-build
   drivers (eventual `mix nbpr.build` and friends) call into this once they

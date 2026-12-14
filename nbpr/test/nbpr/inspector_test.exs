@@ -116,13 +116,22 @@ defmodule NBPR.InspectorTest do
         version: 1,
         br_package: "jq",
         description: "test",
-        artifact_sites: [{:github_releases, "jimsynz/nbpr"}]
+        artifact_sites: [
+          {:github_releases, "jimsynz/nbpr"},
+          {:ghcr, "ghcr.io/jimsynz"},
+          {:oci, "forgejo.example.com/jimsynz"}
+        ]
     end
 
-    test "renders github_releases sites" do
+    test "renders every kind of site, values aligned" do
       output = WithSites.__nbpr_package__() |> NBPR.Inspector.format()
-      assert output =~ "Artifact sites:"
-      assert output =~ "github_releases: jimsynz/nbpr"
+
+      assert output =~ """
+             Artifact sites:
+               github_releases: jimsynz/nbpr
+               ghcr:            ghcr.io/jimsynz
+               oci:             forgejo.example.com/jimsynz\
+             """
     end
   end
 
