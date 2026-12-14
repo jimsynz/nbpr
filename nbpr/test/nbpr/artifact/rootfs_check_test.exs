@@ -49,6 +49,40 @@ defmodule NBPR.Artifact.RootfsCheckTest do
                [{"usr/lib/libz.so.1", [:nbpr_a, :system]}]
     end
 
+    test "reports a file one package ships where another needs a directory", %{
+      tmp_dir: tmp_dir
+    } do
+      a = rootfs!(tmp_dir, "a", %{"usr/lib/foo" => "file"})
+      b = rootfs!(tmp_dir, "b", %{"usr/lib/foo/bar" => "nested"})
+
+      assert RootfsCheck.collisions([nbpr_a: a, nbpr_b: b], MapSet.new()) ==
+               [{"usr/lib/foo", [:nbpr_a, :nbpr_b]}]
+    end
+
+    test "reports a path under something the system ships as a file or symlink", %{
+      tmp_dir: tmp_dir
+    } do
+      a = rootfs!(tmp_dir, "a", %{"lib64/libfoo.so.1" => "foo"})
+
+      assert RootfsCheck.collisions([nbpr_a: a], MapSet.new(["lib64", "lib/libc.so.6"])) ==
+               [{"lib64", [:nbpr_a, :system]}]
+    end
+
+    test "reports a file where the system has a directory", %{tmp_dir: tmp_dir} do
+      a = rootfs!(tmp_dir, "a", %{})
+      File.mkdir_p!(Path.join(a, "usr"))
+      File.ln_s!("/opt/lib", Path.join(a, "usr/lib"))
+
+      assert RootfsCheck.collisions([nbpr_a: a], MapSet.new(["usr/lib/libz.so.1"])) ==
+               [{"usr/lib", [:nbpr_a, :system]}]
+    end
+
+    test "allows routing into directories the system already has", %{tmp_dir: tmp_dir} do
+      a = rootfs!(tmp_dir, "a", %{"usr/lib/liba.so.1" => "a"})
+
+      assert RootfsCheck.collisions([nbpr_a: a], MapSet.new(["usr/lib/libz.so.1"])) == []
+    end
+
     test "ignores a package whose rootfs dir doesn't exist", %{tmp_dir: tmp_dir} do
       assert RootfsCheck.collisions([nbpr_a: Path.join(tmp_dir, "absent")], MapSet.new()) == []
     end

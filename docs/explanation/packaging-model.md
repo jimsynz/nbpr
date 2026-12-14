@@ -78,8 +78,8 @@ Inputs that go into the key:
 - Package name and version.
 - System app and system version (e.g. `nerves_system_rpi4@1.30.0`).
 - Resolved build options (after defaults applied).
-- `upstream_version:`, only when the package sets it, so a package that
-  doesn't keeps the key it had before the option existed.
+- `upstream_version:`, `br_packages:` and `rootfs_paths:`, each only when
+  the package sets it, so a package that doesn't keeps the key it had.
 
 Inputs that *don't* go into the key:
 
