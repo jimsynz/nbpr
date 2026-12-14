@@ -48,6 +48,10 @@ defmodule Mix.Tasks.Nbpr.Fetch do
       Mix.raise("mix nbpr.fetch must run with a real MIX_TARGET; got :host")
     end
 
+    # Rebuilt on every run, so a package dropped from deps leaves no headers
+    # behind for a NIF to compile against.
+    File.rm_rf!(staging_root())
+
     system_app = system_app!()
     system_version = system_version!(system_app)
     packages = discover_packages()
@@ -129,6 +133,21 @@ defmodule Mix.Tasks.Nbpr.Fetch do
     Path.join([Mix.Project.build_path(), "lib", Atom.to_string(app), "priv"])
   end
 
+  @doc """
+  Where `mix nbpr.fetch` installs `app`'s staging slice — headers, `.so` dev
+  symlinks, pkg-config and CMake files — for a consumer NIF to compile against:
+  `<build_path>/nbpr/staging/<app>`, which for a Nerves project is
+  `_build/<target>_<env>/nbpr/staging/<app>`.
+
+  It's outside `priv/`, so none of it ships in the firmware.
+  """
+  @spec staging_dir_for(atom()) :: Path.t()
+  def staging_dir_for(app) when is_atom(app) do
+    Path.join(staging_root(), Atom.to_string(app))
+  end
+
+  defp staging_root, do: Path.join([Mix.Project.build_path(), "nbpr", "staging"])
+
   @doc false
   @spec build_rootfs_overlay_dir() :: Path.t()
   def build_rootfs_overlay_dir do
@@ -191,6 +210,7 @@ defmodule Mix.Tasks.Nbpr.Fetch do
     cache_dir = Artifact.cache_dir(inputs)
 
     install_target!(cache_dir, app)
+    install_staging!(cache_dir, staging_dir_for(app))
     install_rootfs!(cache_dir)
   end
 
@@ -242,6 +262,23 @@ defmodule Mix.Tasks.Nbpr.Fetch do
       File.mkdir_p!(priv_dest)
       File.cp_r!(target_src, priv_dest)
     end
+  end
+
+  @doc false
+  # Every artefact carries a `staging/` slice; installing it for every package
+  # lets a NIF link any library an nbpr package ships, without the package
+  # having had to anticipate it.
+  @spec install_staging!(Path.t(), Path.t()) :: :ok
+  def install_staging!(cache_dir, dest) do
+    staging_src = Path.join(cache_dir, "staging")
+    File.rm_rf!(dest)
+
+    if File.dir?(staging_src) do
+      File.mkdir_p!(dest)
+      File.cp_r!(staging_src, dest)
+    end
+
+    :ok
   end
 
   defp install_rootfs!(cache_dir) do
