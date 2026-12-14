@@ -35,8 +35,8 @@ When a Nerves project does `mix firmware`, NBPR's injected
 `mix nbpr.fetch` step runs first. For each `:nbpr_*` package in the
 loaded apps:
 
-1. Compute the cache key from the inputs (package version, system app,
-   system version, build options).
+1. Compute the cache key from the inputs listed under the cache-key
+   model below.
 2. Resolve the GHCR tag for that key.
 3. **HEAD** the manifest. If it returns 200, the prebuilt artefact
    exists.
@@ -69,10 +69,14 @@ Inputs that go into the key:
 - Package name and version.
 - System app and system version (e.g. `nerves_system_rpi4@1.30.0`).
 - Resolved build options (after defaults applied).
-- The package's external tree contents (hashed).
+- `upstream_version:`, only when the package sets it, so a package that
+  doesn't keeps the key it had before the option existed.
 
 Inputs that *don't* go into the key:
 
+- A vendored external tree's contents (its `.mk` files and patches).
+  A rebuild after changing them is re-pushed under the same key, and a
+  machine that already cached the old artefact keeps using it.
 - The build host. We rely on the canonical Nerves build container to
   make Buildroot reproducible across hosts.
 - Network state (mirrors, etc.). Buildroot validates SHAs on every
