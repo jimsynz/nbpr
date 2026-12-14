@@ -64,6 +64,33 @@ defmodule NBPR.ArtifactTest do
       assert NBPR.Artifact.cache_key(before) != NBPR.Artifact.cache_key(later)
     end
 
+    test "is unchanged by empty br_packages and rootfs_paths" do
+      defaults = Map.merge(@inputs, %{br_packages: [], rootfs_paths: []})
+
+      assert NBPR.Artifact.cache_key(defaults) == NBPR.Artifact.cache_key(@inputs)
+    end
+
+    test "differs when br_packages changes" do
+      one = Map.put(@inputs, :br_packages, ["hailort"])
+      two = Map.put(@inputs, :br_packages, ["hailort", "hailort-drivers"])
+
+      assert NBPR.Artifact.cache_key(one) != NBPR.Artifact.cache_key(@inputs)
+      assert NBPR.Artifact.cache_key(one) != NBPR.Artifact.cache_key(two)
+    end
+
+    test "differs when rootfs_paths changes" do
+      routed = Map.put(@inputs, :rootfs_paths, ["usr/lib"])
+
+      assert NBPR.Artifact.cache_key(routed) != NBPR.Artifact.cache_key(@inputs)
+    end
+
+    test "doesn't confuse a br_packages entry with a rootfs_paths entry" do
+      as_packages = Map.put(@inputs, :br_packages, ["lib"])
+      as_paths = Map.put(@inputs, :rootfs_paths, ["lib"])
+
+      assert NBPR.Artifact.cache_key(as_packages) != NBPR.Artifact.cache_key(as_paths)
+    end
+
     test "is 16 hex characters long" do
       key = NBPR.Artifact.cache_key(@inputs)
       assert String.length(key) == 16
@@ -120,6 +147,19 @@ defmodule NBPR.ArtifactTest do
 
     test "carries no upstream_version key when there is none to carry" do
       refute Map.has_key?(NBPR.Artifact.manifest(@inputs), "upstream_version")
+    end
+
+    test "records br_packages and rootfs_paths only when set" do
+      refute Map.has_key?(NBPR.Artifact.manifest(@inputs), "br_packages")
+      refute Map.has_key?(NBPR.Artifact.manifest(@inputs), "rootfs_paths")
+
+      m =
+        NBPR.Artifact.manifest(
+          Map.merge(@inputs, %{br_packages: ["a", "b"], rootfs_paths: ["usr/lib"]})
+        )
+
+      assert m["br_packages"] == ["a", "b"]
+      assert m["rootfs_paths"] == ["usr/lib"]
     end
 
     test "records the upstream version when the package declares one" do

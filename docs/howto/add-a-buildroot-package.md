@@ -389,9 +389,10 @@ nearly everything and wrong for two kinds of file:
 
 `rootfs_paths:` names subtrees, relative to `/`, that go to the
 firmware's rootfs overlay instead. **The rootfs is shared with every
-other package**: two that route the same file collide with nothing to
-say so, and whichever installs last wins. Route as little as you can,
-and say in the moduledoc what can't be installed alongside the package.
+other package and with the system**: `mix nbpr.fetch` refuses a file
+that two packages route with different contents, or that the system
+already ships. Route as little as you can, and say in the moduledoc
+what can't be installed alongside the package.
 
 ### Packages for one board
 
@@ -424,8 +425,7 @@ in step: the first is what Hex resolves and the second is what actually
 gets built, and a pair that disagree ship a tarball whose version is a
 lie.
 
-The artefact cache key sees neither the tree's contents nor
-`br_packages:` and `rootfs_paths:`. All three are the recipe, and a
-recipe change ships as a new package version, which the key does see.
-Change any of them without one and every cache that holds the old
-artefact keeps serving it.
+The artefact cache key sees `br_packages:` and `rootfs_paths:`, but
+not the tree's contents. A change to a `.mk` or a patch has to ship
+as a new package version, which the key does see; without one, every
+cache that holds the old artefact keeps serving it.
