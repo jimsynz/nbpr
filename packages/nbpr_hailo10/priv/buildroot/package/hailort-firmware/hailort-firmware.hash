@@ -1,0 +1,4 @@
+# Locally computed
+sha256  01f8624d57e6b0a9892e9c8a71c5a2d6c3b4a794fc5848c81d5443e345c3d1db  hailo10h_fw.tar.gz
+sha256  b9a1cb4c746e8fb12ed40dea4227ee8793c2102ad536be55a84139d4984c8ab8  hailo_firmware_eula
+sha256  b9a1cb4c746e8fb12ed40dea4227ee8793c2102ad536be55a84139d4984c8ab8  legal/hailo_firmware_eula
