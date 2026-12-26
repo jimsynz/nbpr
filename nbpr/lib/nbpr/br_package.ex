@@ -45,9 +45,10 @@ defmodule NBPR.BrPackage do
   ## Argv assembly
 
   The default argv builder zips each runtime opt with its declared `:flag`:
-  booleans emit the flag if `true` (nothing if `false`); other values emit
-  `[flag, to_string(value)]`. For daemons whose argv has subcommands or
-  positional arguments, override with `argv_template:` in the daemon spec —
+  booleans emit the flag if `true` (nothing if `false`); lists repeat the flag
+  for each item (nothing if empty); other values emit `[flag, to_string(value)]`.
+  For daemons whose argv has subcommands, positional arguments or
+  comma-separated lists, override with `argv_template:` in the daemon spec —
   any MFA tuple `{module, fun, extra_args}` whose function returns a list of
   strings.
   """
@@ -225,8 +226,9 @@ defmodule NBPR.BrPackage do
 
   @doc """
   Default argv builder. Zips each opt with its `:flag` extension; booleans emit
-  the flag-only form, other values emit `[flag, to_string(value)]`, opts without
-  a `:flag` mapping or with a `nil` value (unset, no schema default) are dropped.
+  the flag-only form, lists repeat the flag for each item, other values emit
+  `[flag, to_string(value)]`, opts without a `:flag` mapping or with a `nil` value
+  (unset, no schema default) are dropped.
   """
   @spec default_argv(keyword(), %{atom() => String.t()}) :: [String.t()]
   def default_argv(validated_opts, opt_flags) do
@@ -236,6 +238,7 @@ defmodule NBPR.BrPackage do
         {_, nil} -> []
         {_, false} -> []
         {flag, true} -> [flag]
+        {flag, values} when is_list(values) -> Enum.flat_map(values, &[flag, to_string(&1)])
         {flag, value} -> [flag, to_string(value)]
       end
     end)
