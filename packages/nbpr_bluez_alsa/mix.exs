@@ -27,7 +27,7 @@ defmodule Nbpr.BluezAlsa.MixProject do
 
   defp deps do
     [
-      nbpr_dep(:nbpr, "~> 0.7"),
+      nbpr_dep(:nbpr, "~> 0.7 and >= 0.8.1"),
       nbpr_dep(:nbpr_bluez5_utils, "~> 5.0"),
       nbpr_dep(:nbpr_libglib2, "~> 2.0"),
       nbpr_dep(:nbpr_sbc, "~> 2.0")
