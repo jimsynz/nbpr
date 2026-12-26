@@ -50,6 +50,11 @@ defmodule NBPR.BluezAlsaTest do
       assert "a2dp-source" in argv
     end
 
+    test "names each profile separately when given several" do
+      assert ["-p", "a2dp-source", "-p", "a2dp-sink" | _] =
+               NBPR.BluezAlsa.Bluealsa.argv(profiles: ["a2dp-source", "a2dp-sink"])
+    end
+
     test "names an adapter when it is given one" do
       argv = NBPR.BluezAlsa.Bluealsa.argv(profiles: ["a2dp-sink"], device: "hci0")
 

@@ -39,7 +39,8 @@ defmodule NBPR.BrPackageTest do
           opts: [
             config_file: [type: :string, required: true, flag: "--conf-file", doc: "Config path"],
             verbose: [type: :boolean, default: false, flag: "--verbose", doc: "Verbose mode"],
-            mode: [type: :string, default: "normal", flag: "--mode", doc: "Mode"]
+            mode: [type: :string, default: "normal", flag: "--mode", doc: "Mode"],
+            profiles: [type: {:list, :string}, flag: "-p", doc: "Profiles"]
           ]
         ]
       ]
@@ -164,7 +165,8 @@ defmodule NBPR.BrPackageTest do
       assert daemon.opt_flags == %{
                config_file: "--conf-file",
                verbose: "--verbose",
-               mode: "--mode"
+               mode: "--mode",
+               profiles: "-p"
              }
 
       assert daemon.argv_template == {NBPR.BrPackage, :default_argv, []}
@@ -201,6 +203,23 @@ defmodule NBPR.BrPackageTest do
       verbose_index = Enum.find_index(argv, &(&1 == "--verbose"))
       assert verbose_index
       assert Enum.at(argv, verbose_index + 1, "--mode") in ["--mode", nil]
+    end
+
+    test "repeats the flag for each item of a list" do
+      argv =
+        TestWithDaemon.Myd.argv(
+          config_file: "/etc/m.conf",
+          profiles: ["a2dp-source", "a2dp-sink"]
+        )
+
+      assert argv ==
+               ["--conf-file", "/etc/m.conf", "--mode", "normal"] ++
+                 ["-p", "a2dp-source", "-p", "a2dp-sink"]
+    end
+
+    test "omits the flag when a list is empty" do
+      argv = TestWithDaemon.Myd.argv(config_file: "/etc/m.conf", profiles: [])
+      refute "-p" in argv
     end
 
     test "raises NimbleOptions error when required opt is missing" do
